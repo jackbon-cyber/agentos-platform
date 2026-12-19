@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- d:\myproject\agentos-platform\agentos-ontology-bridge\pom.xml -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.example.border</groupId>
+    <artifactId>agentos-platform</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>agentos-ontology-bridge</artifactId>
+  <name>agentos-ontology-bridge</name>
+  <description>把本体语义能力适配到智能体运行时：上下文、MCP、Action 校验。</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.example.border</groupId>
+      <artifactId>agentos-spi</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.example.border</groupId>
+      <artifactId>platform-context</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.example.border</groupId>
+      <artifactId>platform-action</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.example.border</groupId>
+      <artifactId>platform-agent</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <version>${assertj.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.mockito</groupId>
+      <artifactId>mockito-core</artifactId>
+      <version>${mockito.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

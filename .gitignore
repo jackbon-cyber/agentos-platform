@@ -1,0 +1,26 @@
+# 构建产物
+target/
+*.class
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# 前端
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# 运行时
+*.log
+logs/
+.env
+.env.local
+
+# 系统
+.DS_Store
+Thumbs.db

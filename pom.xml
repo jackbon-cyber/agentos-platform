@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- d:\myproject\agentos-platform\pom.xml -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.example.border</groupId>
+  <artifactId>agentos-platform</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>agentos-platform</name>
+  <description>AgentOS 控制面与编排面：在 ontology-platform 与 agent-platform 之上做集成。</description>
+
+  <modules>
+    <module>agentos-spi</module>
+    <module>agentos-ontology-bridge</module>
+    <module>agentos-agent-bridge</module>
+    <module>agentos-app</module>
+  </modules>
+
+  <properties>
+    <java.version>21</java.version>
+    <maven.compiler.release>21</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.plugin.version>3.13.0</maven.compiler.plugin.version>
+    <surefire.version>3.2.5</surefire.version>
+    <failsafe.version>3.2.5</failsafe.version>
+    <spring-boot.version>3.3.5</spring-boot.version>
+    <junit.version>5.10.5</junit.version>
+    <assertj.version>3.26.3</assertj.version>
+    <mockito.version>5.11.0</mockito.version>
+    <postgresql.version>42.7.4</postgresql.version>
+    <flyway.version>10.10.0</flyway.version>
+    <ontology.version>0.1.0-SNAPSHOT</ontology.version>
+    <agentplatform.version>0.1.0-SNAPSHOT</agentplatform.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-dependencies</artifactId>
+        <version>${spring-boot.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+
+      <!-- 上游：本体平台 -->
+      <dependency>
+        <groupId>com.example.border</groupId>
+        <artifactId>ontology-core</artifactId>
+        <version>${ontology.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.example.border</groupId>
+        <artifactId>platform-context</artifactId>
+        <version>${ontology.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.example.border</groupId>
+        <artifactId>platform-action</artifactId>
+        <version>${ontology.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.example.border</groupId>
+        <artifactId>platform-agent</artifactId>
+        <version>${ontology.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.example.border</groupId>
+        <artifactId>platform-security</artifactId>
+        <version>${ontology.version}</version>
+      </dependency>
+
+      <!-- 上游：智能体底座 -->
+      <dependency>
+        <groupId>io.github.itaudio.agentplatform</groupId>
+        <artifactId>agent-platform-spi</artifactId>
+        <version>${agentplatform.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.itaudio.agentplatform</groupId>
+        <artifactId>agent-platform-core</artifactId>
+        <version>${agentplatform.version}</version>
+      </dependency>
+
+      <!-- 本工程 -->
+      <dependency>
+        <groupId>com.example.border</groupId>
+        <artifactId>agentos-spi</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.example.border</groupId>
+        <artifactId>agentos-ontology-bridge</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.example.border</groupId>
+        <artifactId>agentos-agent-bridge</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <version>${maven.compiler.plugin.version}</version>
+          <configuration>
+            <release>${maven.compiler.release}</release>
+            <parameters>true</parameters>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <version>${surefire.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-failsafe-plugin</artifactId>
+          <version>${failsafe.version}</version>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+  </build>
+</project>
