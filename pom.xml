@@ -72,6 +72,12 @@
         <artifactId>platform-security</artifactId>
         <version>${ontology.version}</version>
       </dependency>
+      <dependency>
+        <!-- 租户上下文与注册表：鉴权后的租户由服务端推导，不采信客户端自报。 -->
+        <groupId>com.example.border</groupId>
+        <artifactId>platform-model</artifactId>
+        <version>${ontology.version}</version>
+      </dependency>
 
       <!-- 上游：智能体底座 -->
       <dependency>

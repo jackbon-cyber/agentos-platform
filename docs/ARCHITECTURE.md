@@ -38,6 +38,32 @@ AgentOS Platform 是控制面与编排面：它不重新实现业务语义（属
 | 幂等写入方式 | 先查后插 / 插入并捕获冲突 | 插入并捕获唯一冲突 | 唯一约束是原子保证 | 先查后插在并发下存在检查与写入之间的窗口 |
 | Action 状态映射 | 直接透传上游枚举 / 显式映射 | 显式映射 | 上游改名不会静默改变对外契约 | 透传会把上游内部枚举泄漏成对外契约 |
 
+## 身份与租户
+
+所有业务端点都需要会话，租户由服务端会话推导。
+
+| 要点 | 说明 |
+|---|---|
+| 会话头 | `X-AgentOS-Session: <token>` |
+| 获取会话 | `POST /api/agentos/auth/login` |
+| 登出 | `POST /api/agentos/auth/logout` |
+| 公开端点 | `/api/agentos/health`、`/api/agentos/auth/*` |
+| 租户来源 | 会话所属 Workspace 的归属，**不采信请求体或请求头中的 tenant** |
+
+登录示例：
+
+```powershell
+$login = Invoke-RestMethod -Method Post -Uri http://localhost:8082/api/agentos/auth/login `
+  -ContentType "application/json" `
+  -Body '{"userId":"demo-user","idpToken":"demo-idp-token"}'
+$headers = @{ "X-AgentOS-Session" = $login.token }
+Invoke-RestMethod -Method Post -Uri http://localhost:8082/api/agentos/bridge/context `
+  -Headers $headers -ContentType "application/json" `
+  -Body '{"workspaceId":"ws-a","task":"查询高风险客户订单","parameters":{}}'
+```
+
+> 请求体中的 `tenantId` 即使填写也不会生效：它被过滤器解析出的租户覆盖。
+
 ## 请求路径
 
 ### 语义上下文
@@ -103,4 +129,4 @@ CREATE TABLE agentos.idempotency_record (
 ## 已知边界
 
 - `ActionValidationChain` 的授权与前置检查在阶段 0 使用可替换的最小实现，接入真实 RBAC 与业务规则时会替换为上游实现。
-- 控制台未做鉴权：它假设运行在受信网络内。对外暴露前必须加认证。
+- 演示账号（`demo-user` / Workspace `ws-a`）由 `SecurityConfiguration` 硬编码，仅用于本地运行；真实部署由 IdP 网关完成协议适配。

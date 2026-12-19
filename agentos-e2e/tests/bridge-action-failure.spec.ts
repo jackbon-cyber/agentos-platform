@@ -1,5 +1,6 @@
 // d:\myproject\agentos-platform\agentos-e2e\tests\bridge-action-failure.spec.ts
 import { expect, test } from '@playwright/test';
+import { login } from './helpers';
 
 /**
  * 前后端联调：Action 失败路径。
@@ -8,10 +9,9 @@ import { expect, test } from '@playwright/test';
  * 操作者会依据界面判断业务是否已生效。
  */
 test('重复幂等键时展示冲突原因且不展示成功', async ({ page }) => {
-  await page.goto('/');
+  await login(page);
   await page.getByRole('menuitem', { name: /Action/ }).click();
 
-  await page.getByLabel('租户').fill('t-1');
   await page.getByLabel('动作').fill('ChangeLevel');
   await page.getByLabel('幂等键').fill(`e2e-${Date.now()}`);
 

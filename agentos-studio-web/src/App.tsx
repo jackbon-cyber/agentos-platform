@@ -1,8 +1,10 @@
 // d:\myproject\agentos-platform\agentos-studio-web\src\App.tsx
 import { Layout, Menu } from 'antd';
 import { useState } from 'react';
+import { getSessionToken } from './api/client';
 import { ActionPage } from './pages/ActionPage';
 import { ContextPage } from './pages/ContextPage';
+import { LoginPage } from './pages/LoginPage';
 import { McpPage } from './pages/McpPage';
 
 const { Sider, Content, Header } = Layout;
@@ -16,11 +18,21 @@ const PAGES = [
 /**
  * 控制台外壳。
  *
- * 为什么用 Menu 而不是路由：阶段 0 只有三个面板且无需深链接，
- * 引入路由会增加与后端路径重复的维护成本。
+ * 为什么未登录时只渲染登录面板：
+ * 后端所有业务端点都要求会话，提前渲染其他面板只会产生一串 401。
  */
 export function App() {
+  const [authenticated, setAuthenticated] = useState(Boolean(getSessionToken()));
   const [active, setActive] = useState('context');
+
+  if (!authenticated) {
+    return (
+      <Layout style={{ minHeight: '100vh', padding: 48 }}>
+        <LoginPage onLoggedIn={() => setAuthenticated(true)} />
+      </Layout>
+    );
+  }
+
   const current = PAGES.find((page) => page.key === active) ?? PAGES[0];
 
   return (

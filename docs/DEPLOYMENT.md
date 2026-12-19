@@ -19,10 +19,10 @@
 | `AGENTOS_DB_NAME` | `agentos` | 数据库名 |
 | `AGENTOS_DB_USER` | `agentos_app` | 用户名（非超级用户，RLS 才生效） |
 | `AGENTOS_DB_PASSWORD` | `agentos_app` | 密码（生产必须由密钥管理注入） |
+| `agentos.cors.allowed-origins` | `http://localhost:5174` | 允许的前端来源 |
 | `server.port` | `8082` | 服务端口 |
 | `agentos.cors.allowed-origins` | `http://localhost:5174` | 允许的前端来源，逗号分隔 |
 | `agentos.ontology.model-version` | `ontology-v3` | 本体模型版本 |
-
 > 生产环境不得使用默认密码。密码应来自密钥管理系统或环境注入。
 
 ## 数据库准备

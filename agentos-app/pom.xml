@@ -29,6 +29,14 @@
       <artifactId>agentos-agent-bridge</artifactId>
     </dependency>
     <dependency>
+      <groupId>com.example.border</groupId>
+      <artifactId>platform-security</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.example.border</groupId>
+      <artifactId>platform-model</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
     </dependency>

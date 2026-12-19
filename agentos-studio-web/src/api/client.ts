@@ -9,6 +9,31 @@ import type {
 /** 后端基地址；可通过 VITE 环境变量覆盖。 */
 const BASE_URL = import.meta.env?.VITE_API_BASE_URL ?? 'http://localhost:8082';
 
+/** 会话令牌请求头，与后端 SessionTenantFilter 保持一致。 */
+const SESSION_HEADER = 'X-AgentOS-Session';
+
+/** 会话存储键。 */
+const SESSION_STORAGE_KEY = 'agentos.session';
+
+/** 当前会话令牌；未登录时为 undefined。 */
+let sessionToken: string | undefined =
+  globalThis.localStorage?.getItem(SESSION_STORAGE_KEY) ?? undefined;
+
+/** 设置会话令牌。 */
+export function setSessionToken(token: string | undefined): void {
+  sessionToken = token;
+  if (token) {
+    globalThis.localStorage?.setItem(SESSION_STORAGE_KEY, token);
+  } else {
+    globalThis.localStorage?.removeItem(SESSION_STORAGE_KEY);
+  }
+}
+
+/** 当前会话令牌。 */
+export function getSessionToken(): string | undefined {
+  return sessionToken;
+}
+
 /** 错误码到可读消息的本地化表。 */
 const ERROR_MESSAGES: Record<string, string> = {
   TASK_REQUIRED: '任务描述不能为空',
@@ -20,6 +45,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   IDEMPOTENCY_CONFLICT: '该操作已执行过（幂等键重复）',
   RULE_VIOLATED: '业务规则拒绝该操作',
   UPSTREAM_FAILURE: '上游平台调用失败',
+  UNAUTHORIZED: '未登录或无权执行该操作',
 };
 
 /** 桥接层调用错误。 */
@@ -44,9 +70,14 @@ export function toReadableMessage(code: string, fallback?: string): string {
 }
 
 async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (sessionToken) {
+    headers[SESSION_HEADER] = sessionToken;
+  }
+
   const response = await fetch(`${BASE_URL}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(body),
   });
 
@@ -97,4 +128,35 @@ export function executeAction(input: {
   parameters: Record<string, unknown>;
 }): Promise<ActionResponse> {
   return postJson<ActionResponse>('/api/agentos/bridge/action', input);
+}
+
+/** 登录结果。 */
+export interface LoginResponse {
+  token: string;
+  userId: string;
+  workspaceId: string;
+  role: string;
+  expiresAt: string;
+  header: string;
+}
+
+/**
+ * 登录并保存会话令牌。
+ *
+ * 为什么在这里保存：令牌是所有后续请求的前提，
+ * 若由调用方各自保存，很容易出现某个页面忘记带令牌而静默失败。
+ */
+export async function login(userId: string, idpToken: string): Promise<LoginResponse> {
+  const response = await postJson<LoginResponse>('/api/agentos/auth/login', {
+    userId,
+    idpToken,
+  });
+  setSessionToken(response.token);
+  return response;
+}
+
+/** 登出并清除本地令牌。 */
+export async function logout(token: string): Promise<void> {
+  await postJson<void>('/api/agentos/auth/logout', { token });
+  setSessionToken(undefined);
 }

@@ -27,7 +27,9 @@ mvn verify
 |---|---|---|
 | agentos-spi | `AgentOsErrorCodeTest`、`BridgeRequestValidatorTest` | 28 |
 | agentos-ontology-bridge | `OntologyContextAdapterTest`、`OntologyMcpAdapterTest`、`ActionValidationChainTest`、`OntologyActionAdapterTest` | 16 |
-| agentos-app | `BridgeControllerTest`、`HealthControllerTest`、`JdbcIdempotencyStoreTest`、`BridgeEndToEndTest` | 17 |
+| agentos-app | `BridgeControllerTest`、`HealthControllerTest`、`JdbcIdempotencyStoreTest`、`TenantResolutionFilterTest`、`BridgeEndToEndTest`、`ActionPreconditionFailureTest` | 29 |
+
+```
 
 ### 控制台
 
@@ -68,7 +70,7 @@ npx playwright test
 ## 已知限制
 
 - `BridgeEndToEndTest` 依赖本机 PostgreSQL，未做容器自动拉起；CI 需先提供数据库。
-- 控制台未做鉴权，因此联调不覆盖认证场景。
+- 会话存储为进程内映射（`ConcurrentHashMap`），多实例部署时需要替换为共享存储（如 Redis），否则同一令牌在不同实例上不通用。
 
 ## 完成标准
 
