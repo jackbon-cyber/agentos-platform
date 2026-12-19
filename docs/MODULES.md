@@ -38,7 +38,19 @@
 
 智能体能力适配层：把 agent-platform 的能力（会话、工具、编排）转换为 `spi` 契约。
 
-阶段 0 只建立了模块骨架，具体适配器随后续变更加入。
+当前包含 `OntologySemanticCapability`：以 `AgentCapability` 的形式把本体语义子图注入装配流程。
+
+| 类 | 职责 |
+|---|---|
+| `OntologySemanticCapability` | `validate` 阶段构建语义子图并在失败时中断；`apply` 注入 `RAG` 优先级提示、注册动作工具、装配子智能体 |
+| `OntologySemanticOptions` | 工作空间、模型版本、子智能体名称、提示容量上限 |
+| `OntologyActionCatalog` | 可执行动作的目录端口（由本体服务提供实现） |
+
+设计要点：
+
+- **失败放在 `validate`**：`apply` 时智能体已部分构建，失败会留下半成品。
+- **空子图不注入片段**：空片段只占 token，且让「有语义」与「无语义」无法区分。
+- **不自建记忆存储**：复用上游 `ShortTermMemoryPort` / `WorkingMemoryPort` 等端口。
 
 ## agentos-app
 
