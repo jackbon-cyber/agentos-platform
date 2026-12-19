@@ -89,5 +89,5 @@ T1 ─► T2 ─► T3 ─► T4 ─► T5 ─► T6 ─► T7
 - [x] 11.5 TESTING（测试策略与如何运行）
 - [x] 11.6 RUNBOOK（常见故障与回滚）
 - [x] 11.7 规格文档与 ADR 同步
-- [ ] 11.8 全量门禁通过后提交并推送 GitHub
-  - 本地已提交；推送待执行
+- [x] 11.8 全量门禁通过后提交并推送 GitHub
+  - 已推送至 https://github.com/jackbon-cyber/agentos-platform （main，私有）
