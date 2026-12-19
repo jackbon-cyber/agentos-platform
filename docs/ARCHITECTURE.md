@@ -98,6 +98,8 @@ CREATE TABLE agentos.idempotency_record (
 
 行级安全策略以会话变量 `app.tenant_id` 为准，写入前由 `JdbcIdempotencyStore` 通过 `set_config(..., true)` 在当前事务内设置。
 
+> 重要：PostgreSQL 中超级用户与表属主**默认绕过** RLS。因此迁移脚本执行 `FORCE ROW LEVEL SECURITY`，并创建非超级用户的应用角色 `agentos_app` 供应用连接使用。以 `postgres` 身份运行时，「启用了 RLS」并不成立。相关测试也以该角色连接，否则无法验证策略真实生效。
+
 ## 已知边界
 
 - `ActionValidationChain` 的授权与前置检查在阶段 0 使用可替换的最小实现，接入真实 RBAC 与业务规则时会替换为上游实现。

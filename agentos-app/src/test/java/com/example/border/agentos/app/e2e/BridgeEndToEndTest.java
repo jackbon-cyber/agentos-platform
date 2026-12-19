@@ -151,4 +151,39 @@ class BridgeEndToEndTest {
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     assertThat(response.getBody()).containsEntry("code", AgentOsErrorCode.UNAUTHORIZED.name());
   }
+
+  @Test
+  @DisplayName("action 跨租户：同一幂等键在另一个租户下仍可执行")
+  void actionSameKeyDifferentTenantSucceeds() {
+    // 这条断言证明 tenant_id 确实从请求体传到了数据库会话变量：
+    // 若丢失，唯一约束会以空串为前缀，第二个租户会被误判为重复。
+    String key = UUID.randomUUID().toString();
+
+    ResponseEntity<BridgeActionResponse> first = restTemplate.postForEntity(
+        ACTION_URL, new BridgeActionRequest("t-a", "ChangeLevel", key, Map.of()),
+        BridgeActionResponse.class);
+    ResponseEntity<BridgeActionResponse> second = restTemplate.postForEntity(
+        ACTION_URL, new BridgeActionRequest("t-b", "ChangeLevel", key, Map.of()),
+        BridgeActionResponse.class);
+
+    assertThat(first.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(second.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(second.getBody().status()).isEqualTo(BridgeActionResponse.STATUS_EXECUTED);
+  }
+
+  @Test
+  @DisplayName("action 跨租户隔离：同一租户下同键第二次被拒")
+  void actionSameKeySameTenantConflicts() {
+    String key = UUID.randomUUID().toString();
+    BridgeActionRequest request =
+        new BridgeActionRequest("t-iso", "ChangeLevel", key, Map.of());
+
+    restTemplate.postForEntity(ACTION_URL, request, BridgeActionResponse.class);
+    ResponseEntity<Map> second = restTemplate.postForEntity(ACTION_URL, request, Map.class);
+
+    assertThat(second.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(second.getBody())
+        .containsEntry("code", AgentOsErrorCode.IDEMPOTENCY_CONFLICT.name());
+  }
+
 }

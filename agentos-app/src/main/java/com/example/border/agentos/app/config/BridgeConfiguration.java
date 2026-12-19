@@ -4,7 +4,10 @@ package com.example.border.agentos.app.config;
 import com.example.border.agentos.bridge.ontology.OntologyContextAdapter;
 import com.example.border.agentos.bridge.ontology.OntologyMcpAdapter;
 import com.example.border.agentos.bridge.ontology.action.ActionValidationChain;
+import com.example.border.agentos.bridge.ontology.action.AuthorizationChecker;
+import com.example.border.agentos.bridge.ontology.action.IdempotencyStore;
 import com.example.border.agentos.bridge.ontology.action.OntologyActionAdapter;
+import com.example.border.agentos.bridge.ontology.action.PreconditionChecker;
 import com.example.border.agentos.app.persistence.JdbcIdempotencyStore;
 import com.example.border.agentos.bridge.ontology.action.IdempotencyStore;
 import com.example.border.platform.action.ActionEngine;
@@ -159,11 +162,37 @@ public class BridgeConfiguration {
    * @return 校验链
    */
   @Bean
-  public ActionValidationChain actionValidationChain(IdempotencyStore idempotencyStore) {
+  public ActionValidationChain actionValidationChain(
+      AuthorizationChecker authorizationChecker,
+      PreconditionChecker preconditionChecker,
+      IdempotencyStore idempotencyStore) {
     return new ActionValidationChain(
-        (tenantId, actionId) -> tenantId != null && !tenantId.isBlank(),
-        request -> true,
-        idempotencyStore);
+        authorizationChecker, preconditionChecker, idempotencyStore);
+  }
+
+  /**
+   * 授权检查。
+   *
+   * <p>阶段 0 的最小实现：租户存在即视为可执行。真实 RBAC 由上游提供，
+   * 以 Bean 形式暴露是为了能在替换时不需要改动校验链。
+   *
+   * @return 授权检查
+   */
+  @Bean
+  public AuthorizationChecker authorizationChecker() {
+    return (tenantId, actionId) -> tenantId != null && !tenantId.isBlank();
+  }
+
+  /**
+   * 前置条件检查。
+   *
+   * @return 前置条件检查
+   */
+  @Bean
+  public PreconditionChecker preconditionChecker() {
+    return request -> request.actionId() != null
+        && !request.actionId().isBlank()
+        && request.parameters() != null;
   }
 
   /**

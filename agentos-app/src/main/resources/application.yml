@@ -7,8 +7,9 @@ spring:
     name: agentos-app
   datasource:
     url: jdbc:postgresql://${AGENTOS_DB_HOST:localhost}:${AGENTOS_DB_PORT:55432}/${AGENTOS_DB_NAME:agentos}
-    username: ${AGENTOS_DB_USER:postgres}
-    password: ${AGENTOS_DB_PASSWORD:postgres}
+    # 默认使用非超级用户的应用角色：超级用户与表属主会绕过 RLS。
+    username: ${AGENTOS_DB_USER:agentos_app}
+    password: ${AGENTOS_DB_PASSWORD:agentos_app}
     driver-class-name: org.postgresql.Driver
 
 agentos:

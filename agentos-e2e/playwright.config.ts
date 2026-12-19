@@ -20,7 +20,9 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: 'http://localhost:5174',
-    trace: 'retain-on-failure',
+    // 成功运行也保留 trace：门禁要求「可核查的留证」，
+    // 只在失败时保留会让通过的用例无法复核。
+    trace: 'on',
     screenshot: 'only-on-failure',
   },
   projects: [

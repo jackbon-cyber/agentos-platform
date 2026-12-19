@@ -17,8 +17,8 @@
 | `AGENTOS_DB_HOST` | `localhost` | 数据库主机 |
 | `AGENTOS_DB_PORT` | `55432` | 数据库端口 |
 | `AGENTOS_DB_NAME` | `agentos` | 数据库名 |
-| `AGENTOS_DB_USER` | `postgres` | 用户名 |
-| `AGENTOS_DB_PASSWORD` | `postgres` | 密码（生产必须由密钥管理注入） |
+| `AGENTOS_DB_USER` | `agentos_app` | 用户名（非超级用户，RLS 才生效） |
+| `AGENTOS_DB_PASSWORD` | `agentos_app` | 密码（生产必须由密钥管理注入） |
 | `server.port` | `8082` | 服务端口 |
 | `agentos.cors.allowed-origins` | `http://localhost:5174` | 允许的前端来源，逗号分隔 |
 | `agentos.ontology.model-version` | `ontology-v3` | 本体模型版本 |

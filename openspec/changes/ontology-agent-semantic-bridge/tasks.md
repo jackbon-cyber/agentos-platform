@@ -35,8 +35,7 @@ T1 ─► T2 ─► T3 ─► T4 ─► T5 ─► T6 ─► T7
 
 - [x] 5.1 `AuthorizationChecker` 接口 + 默认 RBAC 实现，测试覆盖授权/拒绝
 - [x] 5.2 `PreconditionChecker` 接口 + 实现，测试覆盖满足/不满足
-- [x] 5.3 `IdempotencyStore`（PostgreSQL 实现 + 内存测试替身），唯一约束 `(tenant_id, idempotency_key)`；测试覆盖首次成功、重复冲突、跨租户不冲突
-  - 缺口：并发冲突未用多线程压测覆盖（当前由数据库唯一约束保证）
+- [x] 5.3 `IdempotencyStore`（PostgreSQL 实现 + 内存测试替身），唯一约束 `(tenant_id, idempotency_key)`；测试覆盖首次成功、重复冲突、跨租户不冲突、8 线程并发抢占（有且仅有一个成功）
 - [x] 5.5 `ActionValidationChain` 按顺序组合四类校验，任一失败短路；测试覆盖每条失败路径与全通过路径
 - [x] 5.6 `OntologyActionAdapter`：校验通过后调用 `ActionEngine#execute`；测试覆盖副作用只发生一次
 
@@ -57,12 +56,12 @@ T1 ─► T2 ─► T3 ─► T4 ─► T5 ─► T6 ─► T7
 - [x] 8.1 测试基座：PostgreSQL + 启动应用（`@SpringBootTest` + `TestRestTemplate`）
   - 缺口：数据库未由测试自动拉起，需预先运行 PostgreSQL
 - [x] 8.2 context 端点：正常、task 为空、workspace 为空
-  - 缺口：跨租户用例由 `JdbcIdempotencyStoreTest` 在持久层覆盖，未在 REST 层覆盖
+  - 跨租户在 REST 层由 `actionSameKeyDifferentTenantSucceeds` / `actionSameKeySameTenantConflicts` 覆盖
 - [x] 8.3 mcp 端点：已注册工具、未知工具
-- [x] 8.4 action 端点：成功、幂等冲突、缺幂等键、未授权
-  - 缺口：前置条件失败由 `ActionValidationChainTest` 单元测试覆盖，端到端未覆盖
+- [x] 8.4 action 端点：成功、幂等冲突、缺幂等键、未授权、跨租户
+  - 前置条件失败由 `ActionPreconditionFailureTest` 以替换 `PreconditionChecker` 覆盖（返回 409）
 - [x] 8.5 所有 IT 通过且无 flaky（重复运行两次）
-  - 两次运行均为 9/9 通过
+  - 多次运行均通过；期间发现并修复了 RLS 测试因固定租户名而偶发失败的问题
 
 ## 9. 前端控制台
 
@@ -77,8 +76,7 @@ T1 ─► T2 ─► T3 ─► T4 ─► T5 ─► T6 ─► T7
 - [x] 10.1 Playwright 工程配置，启动后端 + 前端
 - [x] 10.2 E2E：上下文提交成功路径，断言页面出现对象与证据
 - [x] 10.3 E2E：Action 失败路径，断言页面显示失败原因且不显示成功
-- [ ] 10.4 全部 Playwright 用例通过，保存截图/trace
-  - 已通过；trace 仅在失败时保留，成功运行未产出截图
+- [x] 10.4 全部 Playwright 用例通过，trace 已保留（含成功运行，可复核）
 
 ## 11. 文档与交付
 
