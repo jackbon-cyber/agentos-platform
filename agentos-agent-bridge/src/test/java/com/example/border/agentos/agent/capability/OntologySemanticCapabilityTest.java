@@ -69,11 +69,15 @@ class OntologySemanticCapabilityTest {
   }
 
   @Test
-  @DisplayName("id 稳定且非空")
-  void idIsStable() {
+  @DisplayName("id 使用上游契约中的合法能力标识")
+  void idIsUpstreamContractValue() {
     OntologySemanticCapability capability = capability(adapterReturning(response(List.of(), List.of())));
 
-    assertThat(capability.id()).isEqualTo("ontology-semantic");
+    assertThat(capability.id()).isEqualTo("rag.ontology");
+    // 必须是上游契约全表中的合法值，否则注册表会拒绝。
+    assertThat(io.github.itaudio.agentplatform.spec.CapabilityConfigSchema.isKnownCapability(
+            capability.id()))
+        .isTrue();
   }
 
   @Test

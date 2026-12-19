@@ -26,8 +26,14 @@ import java.util.Set;
  */
 public final class OntologySemanticCapability implements AgentCapability {
 
-  /** 能力标识。 */
-  public static final String CAPABILITY_ID = "ontology-semantic";
+  /**
+   * 能力标识。
+   *
+   * <p>为什么用上游契约中的 {@code rag.ontology} 而不是自造名字：
+   * 上游 {@code CapabilityConfigSchema.CAPABILITY_IDS} 是装配注册表的合法值全集，
+   * 自造标识会被注册表直接拒绝。
+   */
+  public static final String CAPABILITY_ID = "rag.ontology";
 
   /** 上下文请求中固定的任务描述：装配期只需要子图，不需要具体任务。 */
   private static final String ASSEMBLY_TASK = "assemble-agent-capability";
@@ -62,14 +68,15 @@ public final class OntologySemanticCapability implements AgentCapability {
 
   @Override
   public Set<String> requires() {
-    // 语义注入依赖上下文与动作两个上游能力，缺任何一个装配都不完整。
-    return Set.of("context-pipeline", "action-engine");
+    // 不声明上游能力依赖：语义来源由构造器注入的适配器与动作目录提供，
+    // 声明不存在的依赖会让装配器误判缺失。
+    return Set.of();
   }
 
   @Override
   public Set<String> conflictsWith() {
-    // 同一智能体只能有一份语义来源，否则提示中会出现互相矛盾的本体口径。
-    return Set.of("manual-semantic-layer");
+    // 同一智能体只能有一份本体语义来源，否则提示中会出现互相矛盾的口径。
+    return Set.of("rag.generic");
   }
 
   /**

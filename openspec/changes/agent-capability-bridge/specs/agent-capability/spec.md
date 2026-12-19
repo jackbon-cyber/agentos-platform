@@ -46,6 +46,31 @@
 - **WHEN** 能力配置缺少工作空间标识
 - **THEN** `validate` MUST 抛出异常，消息说明缺少的配置项
 
+### Requirement: 能力的标识必须来自上游契约
+
+能力 SHALL 使用上游 `CapabilityConfigSchema` 中的合法标识（`rag.ontology`），MUST NOT 自造标识。能力 SHALL NOT 声明并不存在的上游能力依赖。
+
+#### Scenario: 标识可被注册表接受
+
+- **WHEN** 能力被注册到 `DefaultCapabilityRegistry`
+- **THEN** 注册 MUST 成功
+- **AND** `CapabilityConfigSchema.isKnownCapability(id())` MUST 为真
+
+#### Scenario: 不声明虚构依赖
+
+- **WHEN** 读取能力的 `requires()`
+- **THEN** 返回集合 MUST 只包含上游真实存在的标识（当前为空）
+
+### Requirement: 能力必须被应用容器装配
+
+应用 SHALL 在启动时注册该能力，使其可被装配流程取得。
+
+#### Scenario: 容器中存在能力 Bean
+
+- **WHEN** 应用上下文启动
+- **THEN** 必须能按 `AgentCapability` 类型取得该能力
+- **AND** 其标识 MUST 为 `rag.ontology`
+
 ### Requirement: 能力依赖与冲突必须显式声明
 
 能力 SHALL 通过 `requires()` 与 `conflictsWith()` 声明装配约束，装配器 MUST 在施加前据其校验。
