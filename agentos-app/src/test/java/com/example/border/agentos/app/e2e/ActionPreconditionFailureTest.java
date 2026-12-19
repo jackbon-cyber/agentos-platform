@@ -4,9 +4,12 @@ package com.example.border.agentos.app.e2e;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.border.agentos.app.security.SessionTenantFilter;
+import com.example.border.agentos.app.session.LoginSession;
+import com.example.border.agentos.app.session.SessionStore;
 import com.example.border.agentos.bridge.ontology.action.PreconditionChecker;
 import com.example.border.agentos.spi.dto.BridgeActionRequest;
 import com.example.border.agentos.spi.error.AgentOsErrorCode;
+import com.example.border.platform.model.TenantRegistry;
 import com.example.border.platform.security.sso.Session;
 import com.example.border.platform.security.sso.SsoService;
 import java.util.Map;
@@ -45,14 +48,20 @@ class ActionPreconditionFailureTest {
   private SsoService ssoService;
 
   @Autowired
-  private Map<String, Session> sessionByToken;
+  private SessionStore sessionStore;
+
+  @Autowired
+  private TenantRegistry tenantRegistry;
 
   @Test
   @DisplayName("前置条件不满足：返回 409 PRECONDITION_FAILED 且不占用幂等键")
   void preconditionFailedReturns409() {
     // 鉴权先于前置条件：必须先通过认证，才能验证前置条件这一环。
     Session session = ssoService.login("demo-user", "precondition-test-token");
-    sessionByToken.put(session.token(), session);
+    sessionStore.save(new LoginSession(
+        session.token(), session.userId(), session.workspaceId(), session.role(),
+        session.provider(), tenantRegistry.tenantOfWorkspace(session.workspaceId()).value(),
+        session.expiresAt()));
 
     HttpHeaders headers = new HttpHeaders();
     headers.setContentType(MediaType.APPLICATION_JSON);

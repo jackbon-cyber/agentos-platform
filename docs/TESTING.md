@@ -70,7 +70,7 @@ npx playwright test
 ## 已知限制
 
 - `BridgeEndToEndTest` 依赖本机 PostgreSQL，未做容器自动拉起；CI 需先提供数据库。
-- 会话存储为进程内映射（`ConcurrentHashMap`），多实例部署时需要替换为共享存储（如 Redis），否则同一令牌在不同实例上不通用。
+- 会话存储默认使用 PostgreSQL（`agentos.session`），多实例部署时共享会话与登出状态；内存实现（`agentos.session.store=memory`）仅用于单元测试。见 `docs/adr/0004-shared-session-store-postgres.md`。
 
 ## 完成标准
 

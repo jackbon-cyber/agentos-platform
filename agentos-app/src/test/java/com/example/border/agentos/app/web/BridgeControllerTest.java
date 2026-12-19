@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.border.agentos.app.config.SecurityConfiguration;
 import com.example.border.agentos.app.security.SessionTenantFilter;
+import com.example.border.agentos.app.session.LoginSession;
+import com.example.border.agentos.app.session.SessionStore;
 import com.example.border.agentos.bridge.ontology.OntologyContextAdapter;
 import com.example.border.agentos.bridge.ontology.OntologyMcpAdapter;
 import com.example.border.agentos.bridge.ontology.action.OntologyActionAdapter;
@@ -44,8 +46,22 @@ import org.springframework.test.web.servlet.MockMvc;
  * 用真实过滤器才能证明请求体中的 tenantId 不会进入下游。
  */
 @WebMvcTest(BridgeController.class)
-@Import(SecurityConfiguration.class)
+@Import({SecurityConfiguration.class, BridgeControllerTest.InMemorySessionStoreConfiguration.class})
 class BridgeControllerTest {
+
+  /**
+   * 控制器测试不需要数据库，用内存实现装配端口。
+   *
+   * <p>为什么不直接 import {@code SessionStoreConfiguration}：它的默认实现依赖
+   * {@code DataSource}，而 WebMvcTest 切片不装配数据源。
+   */
+  @org.springframework.boot.test.context.TestConfiguration
+  static class InMemorySessionStoreConfiguration {
+    @org.springframework.context.annotation.Bean
+    SessionStore sessionStore() {
+      return new com.example.border.agentos.app.session.InMemorySessionStore();
+    }
+  }
 
   private static final String SESSION_TOKEN = "test-session-token";
 
@@ -56,7 +72,10 @@ class BridgeControllerTest {
   private SsoService ssoService;
 
   @Autowired
-  private Map<String, Session> sessionByToken;
+  private SessionStore sessionStore;
+
+  @Autowired
+  private com.example.border.platform.model.TenantRegistry tenantRegistry;
 
   @MockBean
   private OntologyContextAdapter contextAdapter;
@@ -70,7 +89,15 @@ class BridgeControllerTest {
   @BeforeEach
   void login() {
     Session session = ssoService.login("demo-user", SESSION_TOKEN);
-    sessionByToken.put(session.token(), session);
+    // 会话必须落到共享存储：过滤器只认存储，不再认进程内映射。
+    sessionStore.save(new LoginSession(
+        session.token(),
+        session.userId(),
+        session.workspaceId(),
+        session.role(),
+        session.provider(),
+        tenantRegistry.tenantOfWorkspace(session.workspaceId()).value(),
+        session.expiresAt()));
   }
 
   @Test

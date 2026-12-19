@@ -1,6 +1,8 @@
 // d:\myproject\agentos-platform\agentos-app\src\main\java\com\example\border\agentos\app\security\SessionTenantFilter.java
 package com.example.border.agentos.app.security;
 
+import com.example.border.agentos.app.session.LoginSession;
+import com.example.border.agentos.app.session.SessionStore;
 import com.example.border.platform.model.TenantId;
 import com.example.border.platform.security.sso.Session;
 import com.example.border.platform.security.sso.SsoService;
@@ -10,7 +12,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Instant;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -39,20 +40,20 @@ public class SessionTenantFilter extends OncePerRequestFilter {
 
   private final SsoService ssoService;
   private final TenantResolver tenantResolver;
-  private final Map<String, Session> sessionByToken;
+  private final SessionStore sessionStore;
 
   /**
    * 构造过滤器。
    *
    * @param ssoService SSO 服务
    * @param tenantResolver 租户解析器
-   * @param sessionByToken 令牌到会话的映射（由认证端点写入）
+   * @param sessionStore 共享会话存储（多副本一致）
    */
   public SessionTenantFilter(
-      SsoService ssoService, TenantResolver tenantResolver, Map<String, Session> sessionByToken) {
+      SsoService ssoService, TenantResolver tenantResolver, SessionStore sessionStore) {
     this.ssoService = ssoService;
     this.tenantResolver = tenantResolver;
-    this.sessionByToken = sessionByToken;
+    this.sessionStore = sessionStore;
   }
 
   @Override
@@ -72,11 +73,19 @@ public class SessionTenantFilter extends OncePerRequestFilter {
       return;
     }
 
-    Session session = sessionByToken.get(token);
-    if (session == null) {
+    // 会话来自共享存储：任一实例签发的令牌在任一实例都可用，登出也在所有实例生效。
+    LoginSession loginSession = sessionStore.find(token).orElse(null);
+    if (loginSession == null) {
       reject(response, HttpStatus.UNAUTHORIZED, "会话无效");
       return;
     }
+    Session session = new Session(
+        loginSession.token(),
+        loginSession.userId(),
+        loginSession.workspaceId(),
+        loginSession.role(),
+        loginSession.provider(),
+        loginSession.expiresAt());
 
     try {
       TenantId tenantId = tenantResolver.resolve(session, Instant.now());

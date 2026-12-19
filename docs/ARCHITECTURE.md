@@ -49,6 +49,7 @@ AgentOS Platform 是控制面与编排面：它不重新实现业务语义（属
 | 登出 | `POST /api/agentos/auth/logout` |
 | 公开端点 | `/api/agentos/health`、`/api/agentos/auth/*` |
 | 租户来源 | 会话所属 Workspace 的归属，**不采信请求体或请求头中的 tenant** |
+| 会话存储 | PostgreSQL（`agentos.session`、`agentos.session_revocation`），多实例共享；`agentos.session.store=memory` 仅用于测试 |
 
 登录示例：
 

@@ -2,6 +2,9 @@
 package com.example.border.agentos.app.web;
 
 import com.example.border.agentos.app.security.SessionTenantFilter;
+import com.example.border.agentos.app.session.LoginSession;
+import com.example.border.agentos.app.session.SessionStore;
+import com.example.border.platform.model.TenantRegistry;
 import com.example.border.platform.security.sso.Session;
 import com.example.border.platform.security.sso.SsoService;
 import java.util.Map;
@@ -17,23 +20,29 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>为什么登录端点本身不要求会话：它是获取会话的唯一途径，
  * 但必须放在过滤器放行名单中，否则形成循环依赖。
+ *
+ * <p>为什么登录要写共享存储：会话存在进程内时，下一个请求被路由到别的实例就会 401。
  */
 @RestController
 @RequestMapping("/api/agentos/auth")
 public class AuthController {
 
   private final SsoService ssoService;
-  private final Map<String, Session> sessionByToken;
+  private final SessionStore sessionStore;
+  private final TenantRegistry tenantRegistry;
 
   /**
    * 构造控制器。
    *
    * @param ssoService SSO 服务
-   * @param sessionByToken 会话表
+   * @param sessionStore 共享会话存储
+   * @param tenantRegistry 租户注册表（由工作空间推导租户）
    */
-  public AuthController(SsoService ssoService, Map<String, Session> sessionByToken) {
+  public AuthController(
+      SsoService ssoService, SessionStore sessionStore, TenantRegistry tenantRegistry) {
     this.ssoService = ssoService;
-    this.sessionByToken = sessionByToken;
+    this.sessionStore = sessionStore;
+    this.tenantRegistry = tenantRegistry;
   }
 
   /**
@@ -46,7 +55,15 @@ public class AuthController {
   public ResponseEntity<Map<String, Object>> login(@RequestBody LoginRequest request) {
     try {
       Session session = ssoService.login(request.userId(), request.idpToken());
-      sessionByToken.put(session.token(), session);
+      String tenantId = tenantRegistry.tenantOfWorkspace(session.workspaceId()).value();
+      sessionStore.save(new LoginSession(
+          session.token(),
+          session.userId(),
+          session.workspaceId(),
+          session.role(),
+          session.provider(),
+          tenantId,
+          session.expiresAt()));
       return ResponseEntity.ok(Map.of(
           "token", session.token(),
           "userId", session.userId(),
@@ -64,13 +81,15 @@ public class AuthController {
   /**
    * 登出。
    *
+   * <p>撤销必须落到共享存储，否则登出只在处理该请求的实例上生效。
+   *
    * @param request 令牌
    * @return 空响应
    */
   @PostMapping("/logout")
   public ResponseEntity<Void> logout(@RequestBody TokenRequest request) {
     ssoService.logout(request.token());
-    sessionByToken.remove(request.token());
+    sessionStore.revoke(request.token());
     return ResponseEntity.noContent().build();
   }
 

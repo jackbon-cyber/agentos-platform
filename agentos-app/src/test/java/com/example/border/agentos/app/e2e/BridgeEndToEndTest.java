@@ -4,6 +4,8 @@ package com.example.border.agentos.app.e2e;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.border.agentos.app.security.SessionTenantFilter;
+import com.example.border.agentos.app.session.LoginSession;
+import com.example.border.agentos.app.session.SessionStore;
 import com.example.border.agentos.spi.dto.BridgeActionRequest;
 import com.example.border.agentos.spi.dto.BridgeActionResponse;
 import com.example.border.agentos.spi.dto.BridgeContextRequest;
@@ -11,6 +13,7 @@ import com.example.border.agentos.spi.dto.BridgeContextResponse;
 import com.example.border.agentos.spi.dto.BridgeMcpRequest;
 import com.example.border.agentos.spi.dto.BridgeMcpResponse;
 import com.example.border.agentos.spi.error.AgentOsErrorCode;
+import com.example.border.platform.model.TenantRegistry;
 import com.example.border.platform.security.sso.Session;
 import com.example.border.platform.security.sso.SsoService;
 import java.util.Map;
@@ -48,12 +51,19 @@ class BridgeEndToEndTest {
   private SsoService ssoService;
 
   @Autowired
-  private Map<String, Session> sessionByToken;
+  private SessionStore sessionStore;
+
+  @Autowired
+  private TenantRegistry tenantRegistry;
 
   @BeforeEach
   void login() {
     Session session = ssoService.login("demo-user", SESSION_TOKEN);
-    sessionByToken.put(session.token(), session);
+    // 过滤器只认共享存储，故这里必须走同一个端口。
+    sessionStore.save(new LoginSession(
+        session.token(), session.userId(), session.workspaceId(), session.role(),
+        session.provider(), tenantRegistry.tenantOfWorkspace(session.workspaceId()).value(),
+        session.expiresAt()));
   }
 
   /**

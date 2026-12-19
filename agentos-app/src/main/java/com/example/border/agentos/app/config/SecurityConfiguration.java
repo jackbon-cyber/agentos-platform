@@ -3,12 +3,10 @@ package com.example.border.agentos.app.config;
 
 import com.example.border.agentos.app.security.SessionTenantFilter;
 import com.example.border.agentos.app.security.TenantResolver;
+import com.example.border.agentos.app.session.SessionStore;
 import com.example.border.platform.model.TenantContext;
 import com.example.border.platform.model.TenantRegistry;
-import com.example.border.platform.security.sso.Session;
 import com.example.border.platform.security.sso.SsoService;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -81,28 +79,18 @@ public class SecurityConfiguration {
   }
 
   /**
-   * 会话表。
-   *
-   * @return 令牌到会话的并发映射
-   */
-  @Bean
-  public Map<String, Session> sessionByToken() {
-    return new ConcurrentHashMap<>();
-  }
-
-  /**
    * 注册租户过滤器。
    *
    * @param ssoService SSO 服务
    * @param tenantResolver 解析器
-   * @param sessionByToken 会话表
+   * @param sessionStore 共享会话存储
    * @return 过滤器注册
    */
   @Bean
   public FilterRegistrationBean<SessionTenantFilter> sessionTenantFilter(
-      SsoService ssoService, TenantResolver tenantResolver, Map<String, Session> sessionByToken) {
+      SsoService ssoService, TenantResolver tenantResolver, SessionStore sessionStore) {
     FilterRegistrationBean<SessionTenantFilter> registration = new FilterRegistrationBean<>();
-    registration.setFilter(new SessionTenantFilter(ssoService, tenantResolver, sessionByToken));
+    registration.setFilter(new SessionTenantFilter(ssoService, tenantResolver, sessionStore));
     registration.addUrlPatterns("/api/agentos/*");
     registration.setOrder(1);
     return registration;
