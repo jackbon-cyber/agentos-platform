@@ -1,0 +1,181 @@
+// d:\myproject\agentos-platform\agentos-app\src\main\java\com\example\border\agentos\app\config\BridgeConfiguration.java
+package com.example.border.agentos.app.config;
+
+import com.example.border.agentos.bridge.ontology.OntologyContextAdapter;
+import com.example.border.agentos.bridge.ontology.OntologyMcpAdapter;
+import com.example.border.agentos.bridge.ontology.action.ActionValidationChain;
+import com.example.border.agentos.bridge.ontology.action.OntologyActionAdapter;
+import com.example.border.agentos.app.persistence.JdbcIdempotencyStore;
+import com.example.border.agentos.bridge.ontology.action.IdempotencyStore;
+import com.example.border.platform.action.ActionEngine;
+import com.example.border.platform.action.ActionExecutor;
+import com.example.border.platform.action.ActionOutcome;
+import com.example.border.platform.action.ActionRequest;
+import com.example.border.platform.action.ActionResult;
+import com.example.border.platform.action.ApprovalWorkflow;
+import com.example.border.platform.action.InMemoryActionAudit;
+import com.example.border.platform.action.ResultVerifier;
+import com.example.border.platform.action.RiskAssessor;
+import com.example.border.platform.agent.mcp.BusinessService;
+import com.example.border.platform.agent.mcp.McpServer;
+import com.example.border.platform.context.pipeline.ContextPackage;
+import com.example.border.platform.context.pipeline.ContextPipeline;
+import com.example.border.platform.context.pipeline.ContextRequest;
+import java.util.Map;
+import javax.sql.DataSource;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * 桥接层装配。
+ *
+ * <p>为什么集中在一个配置类：装配关系（谁依赖谁、用哪个实现）是架构决策，
+ * 分散到各处后就无法一眼看出「生产用的是内存实现还是数据库实现」。
+ */
+@Configuration
+public class BridgeConfiguration {
+
+  /** 默认 workspace。 */
+  private static final String DEFAULT_WORKSPACE_ID = "ws-a";
+
+  /** 默认模型版本。 */
+  private static final String DEFAULT_MODEL_VERSION = "ontology-v3";
+
+  /**
+   * 上下文流水线。
+   *
+   * @return 流水线
+   */
+  @Bean
+  public ContextPipeline contextPipeline() {
+    return new ContextPipeline();
+  }
+
+  /**
+   * 业务服务。
+   *
+   * <p>为什么在这里装配而不是在控制器里：REST、MCP、SDK 必须共用同一个实现，
+   * 由容器保证单例，才能避免三份口径分叉。
+   *
+   * @param pipeline 上下文流水线
+   * @param actionEngine 动作引擎
+   * @return 业务服务
+   */
+  @Bean
+  public BusinessService businessService(ContextPipeline pipeline, ActionEngine actionEngine) {
+    return new BusinessService() {
+      @Override
+      public ContextPackage buildContext(Map<String, Object> arguments) {
+        ContextRequest request = new ContextRequest(
+            String.valueOf(arguments.getOrDefault("workspace_id", DEFAULT_WORKSPACE_ID)),
+            String.valueOf(arguments.getOrDefault("task", "")),
+            DEFAULT_MODEL_VERSION,
+            arguments);
+        return pipeline.build(request);
+      }
+
+      @Override
+      public ActionOutcome executeAction(Map<String, Object> arguments) {
+        ActionRequest request = new ActionRequest(
+            String.valueOf(arguments.get("action_id")),
+            String.valueOf(arguments.getOrDefault("idempotency_key", "")),
+            arguments);
+        return actionEngine.execute(request, Map.of(), () -> true);
+      }
+    };
+  }
+
+  /**
+   * 动作引擎。
+   *
+   * <p>执行器是可替换的下游端口；默认实现只记录调用参数，
+   * 真实企业系统由部署配置注入。
+   *
+   * @return 动作引擎
+   */
+  @Bean
+  public ActionEngine actionEngine() {
+    ActionExecutor executor = (ActionRequest request, Map<String, Object> context) ->
+        new ActionResult(Map.of("action_id", request.actionId(), "executed", true));
+    return new ActionEngine(
+        executor, new RiskAssessor(), new ApprovalWorkflow(), new ResultVerifier(),
+        new InMemoryActionAudit());
+  }
+
+  /**
+   * MCP Server。
+   *
+   * @param businessService 业务服务
+   * @return MCP 服务
+   */
+  @Bean
+  public McpServer mcpServer(BusinessService businessService) {
+    return new McpServer(businessService);
+  }
+
+  /**
+   * 上下文适配器。
+   *
+   * @param pipeline 流水线
+   * @param modelVersion 模型版本
+   * @return 适配器
+   */
+  @Bean
+  public OntologyContextAdapter ontologyContextAdapter(
+      ContextPipeline pipeline,
+      @Value("${agentos.ontology.model-version:ontology-v3}") String modelVersion) {
+    return new OntologyContextAdapter(pipeline, modelVersion);
+  }
+
+  /**
+   * MCP 适配器。
+   *
+   * @param mcpServer MCP 服务
+   * @return 适配器
+   */
+  @Bean
+  public OntologyMcpAdapter ontologyMcpAdapter(McpServer mcpServer) {
+    return new OntologyMcpAdapter(mcpServer);
+  }
+
+  /**
+   * 幂等存储。
+   *
+   * <p>为什么必须是数据库实现：内存实现在重启后失效，会导致带副作用的动作被重放。
+   *
+   * @param dataSource 数据源
+   * @return 存储
+   */
+  @Bean
+  public IdempotencyStore idempotencyStore(DataSource dataSource) {
+    return new JdbcIdempotencyStore(dataSource);
+  }
+
+  /**
+   * Action 校验链。
+   *
+   * @param idempotencyStore 幂等存储
+   * @return 校验链
+   */
+  @Bean
+  public ActionValidationChain actionValidationChain(IdempotencyStore idempotencyStore) {
+    return new ActionValidationChain(
+        (tenantId, actionId) -> tenantId != null && !tenantId.isBlank(),
+        request -> true,
+        idempotencyStore);
+  }
+
+  /**
+   * Action 适配器。
+   *
+   * @param actionEngine 动作引擎
+   * @param chain 校验链
+   * @return 适配器
+   */
+  @Bean
+  public OntologyActionAdapter ontologyActionAdapter(
+      ActionEngine actionEngine, ActionValidationChain chain) {
+    return new OntologyActionAdapter(actionEngine, chain);
+  }
+}

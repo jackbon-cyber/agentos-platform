@@ -1,0 +1,105 @@
+// d:\myproject\agentos-platform\agentos-ontology-bridge\src\test\java\com\example\border\agentos\bridge\ontology\action\OntologyActionAdapterTest.java
+package com.example.border.agentos.bridge.ontology.action;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.example.border.agentos.spi.dto.BridgeActionRequest;
+import com.example.border.agentos.spi.dto.BridgeActionResponse;
+import com.example.border.agentos.spi.error.AgentOsErrorCode;
+import com.example.border.agentos.spi.error.BridgeException;
+import com.example.border.platform.action.ActionEngine;
+import com.example.border.platform.action.ActionOutcome;
+import com.example.border.platform.action.ActionRequest;
+import com.example.border.platform.action.ActionStatus;
+import com.example.border.platform.action.Precondition;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Action 适配器测试。
+ *
+ * <p>为什么重点断言「未调用引擎」：带副作用的动作不可撤销，
+ * 校验失败却仍然执行是最严重的一类缺陷。
+ */
+class OntologyActionAdapterTest {
+
+  private BridgeActionRequest request() {
+    return new BridgeActionRequest("t-1", "ChangeLevel", "key-1", Map.of("customerId", "C001"));
+  }
+
+  private OntologyActionAdapter adapter(
+      ActionEngine engine, boolean authorized, boolean precondition) {
+    ActionValidationChain chain = new ActionValidationChain(
+        (tenantId, actionId) -> authorized,
+        req -> precondition,
+        new InMemoryIdempotencyStore());
+    return new OntologyActionAdapter(engine, chain);
+  }
+
+  @Test
+  @DisplayName("校验全通过：调用一次引擎并返回 EXECUTED")
+  void executesOnceWhenValid() {
+    ActionEngine engine = mock(ActionEngine.class);
+    when(engine.execute(any(ActionRequest.class), anyMap(), any(Precondition.class)))
+        .thenReturn(ActionOutcome.of(ActionStatus.SUCCEEDED, Map.of("updated", true)));
+
+    BridgeActionResponse response = adapter(engine, true, true).execute(request());
+
+    assertThat(response.status()).isEqualTo(BridgeActionResponse.STATUS_EXECUTED);
+    assertThat(response.actionId()).isEqualTo("ChangeLevel");
+    verify(engine, times(1)).execute(any(ActionRequest.class), anyMap(), any(Precondition.class));
+  }
+
+  @Test
+  @DisplayName("未授权：抛 UNAUTHORIZED 且引擎从未被调用")
+  void unauthorizedDoesNotExecute() {
+    ActionEngine engine = mock(ActionEngine.class);
+
+    assertThatThrownBy(() -> adapter(engine, false, true).execute(request()))
+        .isInstanceOf(BridgeException.class)
+        .extracting(e -> ((BridgeException) e).errorCode())
+        .isEqualTo(AgentOsErrorCode.UNAUTHORIZED);
+
+    verify(engine, never()).execute(any(), anyMap(), any());
+  }
+
+  @Test
+  @DisplayName("前置条件不满足：抛 PRECONDITION_FAILED 且引擎从未被调用")
+  void preconditionDoesNotExecute() {
+    ActionEngine engine = mock(ActionEngine.class);
+
+    assertThatThrownBy(() -> adapter(engine, true, false).execute(request()))
+        .isInstanceOf(BridgeException.class)
+        .extracting(e -> ((BridgeException) e).errorCode())
+        .isEqualTo(AgentOsErrorCode.PRECONDITION_FAILED);
+
+    verify(engine, never()).execute(any(), anyMap(), any());
+  }
+
+  @Test
+  @DisplayName("幂等键重复：第二次抛 IDEMPOTENCY_CONFLICT，引擎只执行一次")
+  void duplicateKeyExecutesOnce() {
+    ActionEngine engine = mock(ActionEngine.class);
+    when(engine.execute(any(ActionRequest.class), anyMap(), any(Precondition.class)))
+        .thenReturn(ActionOutcome.of(ActionStatus.SUCCEEDED, Map.of()));
+
+    OntologyActionAdapter adapter = adapter(engine, true, true);
+    adapter.execute(request());
+
+    assertThatThrownBy(() -> adapter.execute(request()))
+        .isInstanceOf(BridgeException.class)
+        .extracting(e -> ((BridgeException) e).errorCode())
+        .isEqualTo(AgentOsErrorCode.IDEMPOTENCY_CONFLICT);
+
+    verify(engine, times(1)).execute(any(ActionRequest.class), anyMap(), any(Precondition.class));
+  }
+}
