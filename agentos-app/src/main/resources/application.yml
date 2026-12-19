@@ -1,0 +1,16 @@
+# d:\myproject\agentos-platform\agentos-app\src\main\resources\application.yml
+server:
+  port: 8082
+
+spring:
+  application:
+    name: agentos-app
+  datasource:
+    url: jdbc:postgresql://${AGENTOS_DB_HOST:localhost}:${AGENTOS_DB_PORT:55432}/${AGENTOS_DB_NAME:agentos}
+    username: ${AGENTOS_DB_USER:postgres}
+    password: ${AGENTOS_DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+
+agentos:
+  ontology:
+    model-version: ontology-v3
