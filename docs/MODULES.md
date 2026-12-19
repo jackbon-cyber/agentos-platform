@@ -1,0 +1,86 @@
+# 模块职责
+
+## agentos-spi
+
+跨平台契约层，**不依赖 Spring**，可被任意协议（REST / MCP / SDK）复用。
+
+| 包 | 内容 |
+|---|---|
+| `spi.dto` | `BridgeContextRequest/Response`、`BridgeMcpRequest/Response`、`BridgeActionRequest/Response` |
+| `spi.error` | `AgentOsErrorCode`（错误码 + HTTP 状态 + 默认消息）、`BridgeException` |
+| `spi.validation` | `BridgeRequestValidator`（协议无关的参数校验） |
+
+约束：
+
+- 不得引入 Web / 数据库依赖。
+- 新增错误码必须同时给出 HTTP 状态与可读消息。
+- DTO 使用 `record`，字段只增不改名；改名属于破坏性变更。
+
+## agentos-ontology-bridge
+
+本体能力适配层：把上游的具体类型转换为 `spi` 契约。
+
+| 类 | 职责 |
+|---|---|
+| `OntologyContextAdapter` | `ContextPipeline.build` → `BridgeContextResponse` |
+| `OntologyMcpAdapter` | `McpServer.call` → `BridgeMcpResponse`，未知工具转 `UNKNOWN_MCP_TOOL` |
+| `action.ActionValidationChain` | 授权 → 前置条件 → 幂等占用，短路式 |
+| `action.OntologyActionAdapter` | 执行 Action 并映射状态 |
+| `action.IdempotencyStore` | 幂等存储端口（由 `app` 提供数据库实现） |
+
+约束：
+
+- 上游类型**不得**越过本层泄漏到 `app` 或控制台。
+- 上游枚举必须显式映射，不得透传。
+- 事务参与者（Try/Confirm/Cancel、正向/补偿）逻辑与本层主流程分离。
+
+## agentos-agent-bridge
+
+智能体能力适配层：把 agent-platform 的能力（会话、工具、编排）转换为 `spi` 契约。
+
+阶段 0 只建立了模块骨架，具体适配器随后续变更加入。
+
+## agentos-app
+
+装配与协议入口。
+
+| 类 | 职责 |
+|---|---|
+| `AgentOsApplication` | 启动类 |
+| `web.BridgeController` | 三个桥接端点，只做委托 |
+| `web.HealthController` | 健康探针 |
+| `web.GlobalExceptionHandler` | 错误码 → HTTP 状态的**唯一**映射处 |
+| `config.BridgeConfiguration` | 生产装配（含数据库幂等实现） |
+| `config.WebCorsConfiguration` | 显式允许来源的跨域配置 |
+| `persistence.JdbcIdempotencyStore` | 基于唯一约束的幂等存储 |
+
+约束：
+
+- 控制器不得直接注入 Repository。
+- 不得在控制器内做业务分支。
+- Entity / 上游类型不得直接作为响应体。
+
+## agentos-studio-web
+
+控制台（React + Vite + Ant Design + TypeScript）。
+
+| 目录 | 内容 |
+|---|---|
+| `api/` | 类型定义与 HTTP 客户端、错误码本地化 |
+| `components/` | `ObjectTable`、`EvidenceList`、`ErrorAlert` |
+| `pages/` | `ContextPage`、`McpPage`、`ActionPage` |
+| `test/` | 测试环境初始化 |
+
+约束：
+
+- 失败状态**不得**渲染成功标记。
+- 错误必须同时展示「码」与「人话」。
+- 组件测试必须覆盖 happy path 与至少一条失败路径。
+
+## agentos-e2e
+
+前后端联调（Playwright）。
+
+- 由 `webServer` 负责拉起后端与控制台，避免只跑了一半。
+- 断言页面真实显示了后端返回的内容，而不仅是「没报错」。
+- 使用系统 Chrome（`channel: 'chrome'`），避免重复下载浏览器。

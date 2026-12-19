@@ -1,0 +1,80 @@
+# 测试策略
+
+## 原则
+
+三层测试各回答不同的问题，缺一不算完成：
+
+| 层次 | 回答的问题 | 工具 | 依赖 |
+|---|---|---|---|
+| 单元测试 | 逻辑分支是否正确 | JUnit 5 + AssertJ + Mockito | 无外部依赖 |
+| 后端端到端 | 装配是否真的成网 | Spring Boot Test + TestRestTemplate | 真实 PostgreSQL |
+| 前后端联调 | 用户能否真的操作成功 | Playwright | 真实后端 + 真实浏览器 |
+
+为什么不能只做单元测试：控制器到适配器到上游到数据库的接线错误，单元测试永远发现不了（阶段 0 中联调就抓到了缺失的 CORS 配置）。
+
+## 运行
+
+### 后端
+
+```powershell
+$env:JAVA_HOME="F:\tools\jdk21\jdk-21.0.13+9"
+mvn verify
+```
+
+需要 PostgreSQL（默认 `localhost:55432`，库 `agentos`）。可通过 `AGENTOS_DB_*` 环境变量覆盖。
+
+| 模块 | 测试类 | 用例数 |
+|---|---|---|
+| agentos-spi | `AgentOsErrorCodeTest`、`BridgeRequestValidatorTest` | 28 |
+| agentos-ontology-bridge | `OntologyContextAdapterTest`、`OntologyMcpAdapterTest`、`ActionValidationChainTest`、`OntologyActionAdapterTest` | 16 |
+| agentos-app | `BridgeControllerTest`、`HealthControllerTest`、`JdbcIdempotencyStoreTest`、`BridgeEndToEndTest` | 17 |
+
+### 控制台
+
+```powershell
+cd agentos-studio-web
+npm test
+```
+
+| 测试文件 | 覆盖 |
+|---|---|
+| `api/client.test.ts` | 错误码本地化与兜底 |
+| `pages/ContextPage.test.tsx` | 成功渲染 / 失败只展示错误 |
+| `pages/ActionPage.test.tsx` | 成功状态 / 失败绝不展示成功标记 |
+
+### 联调
+
+```powershell
+cd agentos-e2e
+npm install
+npx playwright test
+```
+
+| 用例 | 覆盖 |
+|---|---|
+| `bridge-context.spec.ts` | 提交任务后展示阶段、对象表、证据链 |
+| `bridge-action-failure.spec.ts` | 重复幂等键时展示冲突且不展示成功 |
+
+`webServer` 会自动拉起后端与控制台；已运行的实例会被复用。
+
+## 编写规范
+
+- **先失败再通过**：新增能力先写会失败的测试。
+- **断言行为而非实现**：断言「失败时不显示成功标记」，而不是断言某个内部状态变量。
+- **失败路径必须显式**：每个公共方法至少一条失败路径。
+- **命名说明意图**：`actionDuplicateKeyReturns409` 优于 `testAction2`。
+- **不要 mock 被测对象本身**：`JdbcIdempotencyStoreTest` 使用真实数据库，因为唯一约束与 RLS 是数据库行为。
+
+## 已知限制
+
+- `BridgeEndToEndTest` 依赖本机 PostgreSQL，未做容器自动拉起；CI 需先提供数据库。
+- 控制台未做鉴权，因此联调不覆盖认证场景。
+
+## 完成标准
+
+一个变更只有同时满足以下条件才可视为完成：
+
+- [ ] `mvn verify` 通过
+- [ ] `npm test` 通过
+- [ ] `npx playwright test` 通过
+- [ ] 输出与退出码已保存，可核查
