@@ -1,5 +1,7 @@
 # 架构说明
 
+> 关于「本项目有什么用、能否作为智能体底座」的整体定位，见 [POSITIONING.md](POSITIONING.md)。
+
 ## 定位
 
 AgentOS Platform 是控制面与编排面：它不重新实现业务语义（属于 ontology-platform），也不重新实现智能体运行时（属于 agent-platform），而是承载两者之间的通道，并在其上叠加 AgentOS 层面的能力。
