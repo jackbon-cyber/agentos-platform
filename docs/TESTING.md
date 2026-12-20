@@ -45,8 +45,14 @@ npm test
 | 测试文件 | 覆盖 |
 |---|---|
 | `api/client.test.ts` | 错误码本地化与兜底 |
+| `workbench/workspace-registry.test.tsx` | 八个工作区齐全、key 唯一、不可用工作区必给原因 |
+| `workbench/Workbench.test.tsx` | 导航列出八个工作区 / 切换只渲染对应内容 / 不可用工作区显示原因且无表格 / 健康检查正常与不可达 |
 | `pages/ContextPage.test.tsx` | 成功渲染 / 失败只展示错误 |
 | `pages/ActionPage.test.tsx` | 成功状态 / 失败绝不展示成功标记 |
+| `pages/ActionStudioPage.test.tsx` | 合法表面判定 / 非法表面列出问题 |
+| `pages/AgentStudioPage.test.tsx` | 卡片与技能数 / 失败展示错误码 |
+| `pages/GovernanceCenterPage.test.tsx` | 审计事件渲染 / 失败不被空表格冒充 |
+| `pages/ObservabilityPage.test.tsx` | 健康时 UP / 不可达时明确显示不可达 |
 | `pages/ReleasePage.test.tsx` | 无生效版本时明确说明 / 展示版本与灰度 / 无可回滚时按钮禁用 / 回滚调用 / 失败展示错误码 |
 
 ### 联调
@@ -63,6 +69,7 @@ npx playwright test
 | `bridge-action-failure.spec.ts` | 重复幂等键时展示冲突且不展示成功 |
 | `audit-trail.spec.ts` | 未认证 401；已认证可读且端点只读 |
 | `release-center.spec.ts` | 未认证发布 401；发布 → 生效 → 回滚 → 恢复，并断言审计留痕 |
+| `fde-workbench.spec.ts` | 遍历八个工作区均可到达且未接入者给出原因；Release Center 工作区完成真实发布与回滚 |
 
 `webServer` 会自动拉起后端与控制台；已运行的实例会被复用。
 
@@ -77,6 +84,8 @@ npx playwright test
 ## 已知限制
 
 - `BridgeEndToEndTest` 依赖本机 PostgreSQL，未做容器自动拉起；CI 需先提供数据库。
+- 联调用例与后端集成测试都需要数据库与后端进程在运行：数据库未启动时登录会返回 401，
+  表现为「登录失败」而不是连接错误，排查时先确认数据库端口可达。
 - 会话存储默认使用 PostgreSQL（`agentos.session`），多实例部署时共享会话与登出状态；内存实现（`agentos.session.store=memory`）仅用于单元测试。见 `docs/adr/0004-shared-session-store-postgres.md`。
 
 ## 完成标准

@@ -69,6 +69,21 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8082/api/agentos/bridge/con
 
 > 请求体中的 `tenantId` 即使填写也不会生效：它被过滤器解析出的租户覆盖。
 
+### 控制台（agentos-studio-web）
+
+```
+App
+  → 未登录：LoginPage
+  → 已登录：Workbench
+       ├─ WorkbenchHeader      用户 / Workspace / 健康状态
+       └─ workspace-registry   八个工作区的唯一注册表
+            └─ 每个工作区 render() 对应一个页面组件
+```
+
+工作区是**数据驱动**的：导航与内容区都读同一张注册表，因此不会出现「菜单里有、内容区没有」的漂移。
+每个工作区显式声明 `availability`：后端没有对应端点的工作区标记为不可用并给出原因，
+而不是用示例数据填满界面。
+
 ## 请求路径
 
 ### 语义上下文

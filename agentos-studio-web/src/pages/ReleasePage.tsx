@@ -37,9 +37,18 @@ const ARTIFACT_KINDS: ArtifactKind[] = ['ONTOLOGY', 'AGENT', 'ACTION', 'POLICY']
  * 为什么回滚按钮在只有一个历史版本时禁用：
  * 回滚的目标是「上一个版本」，没有历史时点击必然失败，
  * 与其让用户看到 409，不如在界面上就说明原因。
+ *
+ * 为什么允许传默认制品与类型：同一个页面要服务于 Release Center 与 Ontology Studio，
+ * 两处的差别只是默认聚焦的制品类型，复制一份页面才是真正的重复。
  */
-export function ReleasePage() {
-  const [artifactId, setArtifactId] = useState('customer-order');
+export function ReleasePage({
+  defaultArtifactId = 'customer-order',
+  defaultKind = 'ONTOLOGY',
+}: {
+  defaultArtifactId?: string;
+  defaultKind?: ArtifactKind;
+} = {}) {
+  const [artifactId, setArtifactId] = useState(defaultArtifactId);
   const [environment, setEnvironment] = useState<ReleaseEnvironment>('STAGING');
   const [versions, setVersions] = useState<ArtifactVersion[]>([]);
   const [current, setCurrent] = useState<ReleaseRecord | undefined>(undefined);
@@ -48,7 +57,7 @@ export function ReleasePage() {
   const [loading, setLoading] = useState(false);
 
   const [newVersion, setNewVersion] = useState('V1');
-  const [newKind, setNewKind] = useState<ArtifactKind>('ONTOLOGY');
+  const [newKind, setNewKind] = useState<ArtifactKind>(defaultKind);
   const [contentRef, setContentRef] = useState('models/customer-order/V1.json');
   const [releaseVersion, setReleaseVersion] = useState<string | undefined>(undefined);
   const [canaryPercent, setCanaryPercent] = useState(100);

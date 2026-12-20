@@ -9,6 +9,9 @@ import io.github.itaudio.agentplatform.adapter.skill.jdbc.JdbcSkillRepository;
 import io.github.itaudio.agentplatform.spi.skill.SkillDescriptor;
 import io.github.itaudio.agentplatform.spi.skill.SkillRepository;
 import io.github.itaudio.agentplatform.spi.skill.SkillRepository.SkillRepositoryException;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,8 +50,26 @@ class AgentSkillRepositoryTest {
     dataSource = pg;
     jdbc = new JdbcTemplate(dataSource);
     // 表由属主执行迁移创建；应用角色无建表权限，测试不自建表。
-    jdbc.execute("DELETE FROM agentos.agent_skill");
+    cleanSkills();
     repository = SkillCapabilityConfiguration.jdbcSkillRepository(dataSource, 50);
+  }
+
+  /**
+   * 清空技能表。
+   *
+   * <p>为什么不用一句裸 DELETE：启用 RLS 后，
+   * 未设置 {@code app.tenant_id} 的连接看不到任何行，DELETE 会静默删掉 0 行，
+   * 上一轮测试的残留就会在下一轮触发主键冲突。
+   * 因此必须在同一连接上先设置租户、再删除。
+   */
+  private void cleanSkills() {
+    try (Connection connection = dataSource.getConnection();
+        Statement statement = connection.createStatement()) {
+      statement.execute("SET app.tenant_id = 'tenant-a'");
+      statement.execute("DELETE FROM agentos.agent_skill");
+    } catch (SQLException exception) {
+      throw new IllegalStateException("清理技能表失败", exception);
+    }
   }
 
   @Test

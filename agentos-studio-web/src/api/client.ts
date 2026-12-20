@@ -1,13 +1,17 @@
 // d:\myproject\agentos-platform\agentos-studio-web\src\api\client.ts
 import type {
   ActionResponse,
+  AgentCard,
   ArtifactKind,
   ArtifactVersion,
+  AuditEvent,
   ContextResponse,
   ErrorResponse,
+  HealthStatus,
   McpResponse,
   ReleaseEnvironment,
   ReleaseRecord,
+  UiSurface,
 } from './types';
 
 /** 后端基地址；可通过 VITE 环境变量覆盖。 */
@@ -242,4 +246,49 @@ export function rollbackRelease(
       `&environment=${environment}`,
     {},
   );
+}
+
+/** 列出已注册的智能体卡片。 */
+export function listAgentCards(): Promise<AgentCard[]> {
+  return getJson<AgentCard[]>('/api/agentos/a2a/agents');
+}
+
+/** 检索审计事件。 */
+export function searchAuditEvents(filter: {
+  action?: string;
+  target?: string;
+  from?: string;
+  to?: string;
+} = {}): Promise<AuditEvent[]> {
+  const query = new URLSearchParams();
+  if (filter.action) {
+    query.set('action', filter.action);
+  }
+  if (filter.target) {
+    query.set('target', filter.target);
+  }
+  if (filter.from) {
+    query.set('from', filter.from);
+  }
+  if (filter.to) {
+    query.set('to', filter.to);
+  }
+  const suffix = query.toString();
+  return getJson<AuditEvent[]>(`/api/agentos/audit/events${suffix ? `?${suffix}` : ''}`);
+}
+
+/** 查询后端健康状态。 */
+export function fetchHealth(): Promise<HealthStatus> {
+  return getJson<HealthStatus>('/api/agentos/health');
+}
+
+/** UI 表面校验结果。 */
+export interface UiSurfaceValidation {
+  valid: boolean;
+  issues: string[];
+}
+
+/** 校验一个 UI 表面。 */
+export function validateUiSurface(surface: unknown): Promise<UiSurfaceValidation> {
+  return postJson<UiSurfaceValidation>('/api/agentos/ui/surfaces/validate', surface);
 }

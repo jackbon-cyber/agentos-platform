@@ -1,62 +1,51 @@
 // d:\myproject\agentos-platform\agentos-studio-web\src\App.tsx
-import { Layout, Menu } from 'antd';
+import { Layout } from 'antd';
 import { useState } from 'react';
-import { getSessionToken } from './api/client';
-import { ActionPage } from './pages/ActionPage';
-import { ContextPage } from './pages/ContextPage';
+import { getSessionToken, setSessionToken } from './api/client';
 import { LoginPage } from './pages/LoginPage';
-import { McpPage } from './pages/McpPage';
-import { ReleasePage } from './pages/ReleasePage';
-
-const { Sider, Content, Header } = Layout;
+import { Workbench } from './workbench/Workbench';
 
 /**
- * 工作台导航。
- *
- * 为什么集中成一张表：新增工作区只需加一行，
- * 不需要改动外壳的渲染逻辑，也不会漏掉菜单与内容区的任何一侧。
- */
-const PAGES = [
-  { key: 'context', label: '语义上下文', render: () => <ContextPage /> },
-  { key: 'mcp', label: 'MCP 工具', render: () => <McpPage /> },
-  { key: 'action', label: 'Action 执行', render: () => <ActionPage /> },
-  { key: 'release', label: 'Release Center', render: () => <ReleasePage /> },
-];
-
-/**
- * 控制台外壳。
+ * 应用入口。
  *
  * 为什么未登录时只渲染登录面板：
- * 后端所有业务端点都要求会话，提前渲染其他面板只会产生一串 401。
+ * 后端所有业务端点都要求会话，提前渲染工作台只会产生一串 401。
+ *
+ * 为什么在这里保存身份而不是让各页面自取：
+ * 页头需要用户与 Workspace，重复请求登录态只会产生不一致的副本。
  */
 export function App() {
-  const [authenticated, setAuthenticated] = useState(Boolean(getSessionToken()));
-  const [active, setActive] = useState('context');
+  const [identity, setIdentity] = useState<{
+    userId: string;
+    workspaceId: string;
+  } | null>(
+    // 刷新页面后会话仍在 localStorage 中，但身份没有缓存，
+    // 因此只在有令牌时展示工作台，身份用占位值，避免误判为已登出。
+    getSessionToken() ? { userId: '已登录用户', workspaceId: '由会话推导' } : null,
+  );
 
-  if (!authenticated) {
+  function onLoggedOut() {
+    setSessionToken(undefined);
+    setIdentity(null);
+  }
+
+  if (!identity) {
     return (
       <Layout style={{ minHeight: '100vh', padding: 48 }}>
-        <LoginPage onLoggedIn={() => setAuthenticated(true)} />
+        <LoginPage
+          onLoggedIn={(response) =>
+            setIdentity({ userId: response.userId, workspaceId: response.workspaceId })
+          }
+        />
       </Layout>
     );
   }
 
-  const current = PAGES.find((page) => page.key === active) ?? PAGES[0];
-
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Sider width={200}>
-        <Menu
-          mode="inline"
-          selectedKeys={[active]}
-          onClick={(event) => setActive(event.key)}
-          items={PAGES.map((page) => ({ key: page.key, label: page.label }))}
-        />
-      </Sider>
-      <Layout>
-        <Header style={{ background: '#fff' }}>AgentOS Studio</Header>
-        <Content style={{ padding: 16 }}>{current.render()}</Content>
-      </Layout>
-    </Layout>
+    <Workbench
+      userId={identity.userId}
+      workspaceId={identity.workspaceId}
+      onLoggedOut={onLoggedOut}
+    />
   );
 }

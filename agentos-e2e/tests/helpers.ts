@@ -12,6 +12,8 @@ export async function login(page: Page): Promise<void> {
   await page.getByLabel('用户').fill('demo-user');
   await page.getByLabel('IdP 令牌').fill('e2e-idp-token');
   await page.getByRole('button', { name: /登\s*录/ }).click();
-  // 登录成功后侧边栏才出现，用它作为成功信号。
-  await page.getByRole('menuitem', { name: '语义上下文' }).waitFor();
+  // 登录成功后工作台导航才出现，用它作为成功信号。
+  await page.getByTestId('workspace-nav').waitFor();
+  // 工作台默认停在 Ontology Studio；其他工作区的用例自行切换。
+  await page.getByRole('menuitem', { name: /Ontology Studio/ }).click();
 }

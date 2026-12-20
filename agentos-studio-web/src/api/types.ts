@@ -70,3 +70,67 @@ export interface ReleaseRecord {
   rollback: boolean;
   releasedAt: string;
 }
+
+/** UI 组件类型白名单，与后端 UiComponentType 对应。 */
+export type UiComponentType = 'TEXT' | 'TABLE' | 'CHOICE' | 'STATUS';
+
+/**
+ * UI 组件与表面。
+ *
+ * 为什么复用 SurfaceRenderer 的类型而不是再声明一遍：
+ * 同一契约两处声明，迟早会漂移成「校验用的是一套、渲染用的是另一套」。
+ */
+export type { SurfaceComponent as UiComponent, Surface as UiSurface } from '../components/SurfaceRenderer';
+
+/** 智能体能力描述。 */
+export interface AgentCapabilityDescriptor {
+  id: string;
+  description: string;
+}
+
+/** 智能体技能。 */
+export interface AgentSkill {
+  id: string;
+  description: string;
+  inputSchema: string;
+}
+
+/** 智能体卡片，与后端 AgentCard 保持一致。 */
+export interface AgentCard {
+  name: string;
+  description: string;
+  version: string;
+  capabilities: AgentCapabilityDescriptor[];
+  skills: AgentSkill[];
+}
+
+/** 审计动作，与后端 AuditAction 枚举对应。 */
+export type AuditAction =
+  | 'DEFINITION_CHANGED'
+  | 'AGENT_PUBLISHED'
+  | 'AGENT_ROLLED_BACK'
+  | 'AGENT_ARCHIVED'
+  | 'AGENT_SHARED'
+  | 'CREDENTIAL_CHANGED'
+  | 'TOOL_INVOKED'
+  | 'PERMISSION_DENIED'
+  | 'RUN_SUCCEEDED'
+  | 'RUN_FAILED'
+  | 'CONFIG_CHANGED';
+
+/** 审计事件，与后端 AuditEvent 保持一致。 */
+export interface AuditEvent {
+  tenantId: string;
+  actor: string;
+  action: AuditAction;
+  target: string;
+  result: string;
+  detail: string;
+  occurredAt: string;
+}
+
+/** 健康状态。 */
+export interface HealthStatus {
+  status: string;
+  component: string;
+}
