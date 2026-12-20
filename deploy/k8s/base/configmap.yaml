@@ -1,0 +1,25 @@
+# d:\myproject\agentos-platform\deploy\k8s\base\configmap.yaml
+# 非敏感配置。敏感值（数据库密码、IdP 相关）走 Secret，见 secret.example.yaml。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agentos-config
+  namespace: agentos
+data:
+  AGENTOS_DB_HOST: agentos-postgres
+  AGENTOS_DB_PORT: "5432"
+  AGENTOS_DB_NAME: agentos
+  AGENTOS_DB_USER: agentos_app
+  SERVER_PORT: "8082"
+  # 同源部署（控制台经 nginx 代理 /api），因此这里只保留实际来源。
+  # 注意：Spring 宽松绑定会去掉连字符，allowed-origins 对应 ALLOWEDORIGINS。
+  AGENTOS_CORS_ALLOWEDORIGINS: https://agentos.example.com
+  # 生产必须是 oidc：demo 模式不校验 IdP 令牌。
+  # 为什么写在这里而不是 Secret：模式本身不是机密，
+  # 让它在清单里可见，才能被 review 发现。
+  AGENTOS_IDP_MODE: oidc
+  AGENTOS_IDP_ISSUER: https://idp.example.com
+  AGENTOS_IDP_CLIENT_ID: agentos
+  AGENTOS_IDP_JWKS_URI: https://idp.example.com/.well-known/jwks.json
+  AGENTOS_IDP_WORKSPACE_CLAIM: workspace_id
+  AGENTOS_IDP_ROLE_CLAIM: role

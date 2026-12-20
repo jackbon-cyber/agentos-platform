@@ -1,0 +1,91 @@
+# d:\myproject\agentos-platform\deploy\k8s\base\postgres.yaml
+# 单副本 PostgreSQL + 持久卷声明。
+#
+# 为什么是 StatefulSet 而不是 Deployment：数据库需要稳定的网络标识与
+# 与卷一一对应的副本顺序；Deployment 的 Pod 是可互换的。
+#
+# 为什么镜像用 pgvector 变体：与本地开发 compose 保持一致，
+# 避免「本地能用、集群里因为扩展缺失启动失败」。
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentos-postgres
+  namespace: agentos
+  labels:
+    app: agentos-postgres
+spec:
+  # 无头服务：StatefulSet 需要稳定 DNS。
+  clusterIP: None
+  selector:
+    app: agentos-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: agentos-postgres
+  namespace: agentos
+spec:
+  serviceName: agentos-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agentos-postgres
+  template:
+    metadata:
+      labels:
+        app: agentos-postgres
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        fsGroup: 999
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:pg16
+          ports:
+            - containerPort: 5432
+              name: postgres
+          env:
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_DB
+              value: agentos
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: agentos-secrets
+                  key: AGENTOS_DB_PASSWORD
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "agentos"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "agentos"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 20Gi

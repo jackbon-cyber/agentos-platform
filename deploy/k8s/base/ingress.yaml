@@ -1,0 +1,36 @@
+# d:\myproject\agentos-platform\deploy\k8s\base\ingress.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: agentos
+  namespace: agentos
+  annotations:
+    # TLS 由证书管理器签发；不同环境可覆盖该注解。
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/proxy-body-size: 8m
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - agentos.example.com
+      secretName: agentos-tls
+  rules:
+    - host: agentos.example.com
+      http:
+        paths:
+          # /api 直连后端：控制台只提供静态资源，
+          # 让业务请求少一跳，也便于单独对 API 做限流与审计。
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: agentos-app
+                port:
+                  number: 8082
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: agentos-web
+                port:
+                  number: 80

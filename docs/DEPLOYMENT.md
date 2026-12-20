@@ -81,6 +81,32 @@ curl http://localhost:8082/api/agentos/health
 
 `dist/` 为纯静态资源，可由任意静态服务器托管。若与后端不同源，必须把该源加入 `agentos.cors.allowed-origins`，否则浏览器会拦截请求（表现为「页面无数据但后端日志正常」）。
 
+## 容器镜像
+
+镜像只负责打包运行产物，**不在镜像内编译**：本工程依赖 `ontology-platform` /
+`agent-platform` 的上游构件，干净的构建容器里没有它们，镜像构建会因「找不到上游依赖」失败，
+而不是因为代码有问题。
+
+```powershell
+# 1. 先在本机/CI 完成门禁与构建（上游构件已安装）
+mvn verify
+# 2. 再打包镜像（只复制已验证的 jar）
+docker build -f deploy/docker/Dockerfile.backend -t agentos-app:0.1.0 .
+docker build -f deploy/docker/Dockerfile.web    -t agentos-web:0.1.0 .
+```
+
+这样镜像里的产物与门禁通过的那份完全一致，不会出现「镜像里是另一次构建」。
+
+## Kubernetes
+
+见 [`deploy/k8s/README.md`](../deploy/k8s/README.md)：清单、部署顺序、必改的值与已知边界。
+
+无集群时也可校验清单约束：
+
+```powershell
+.\scripts\validate-k8s.ps1
+```
+
 ## 发布检查清单
 
 - [ ] `mvn verify` 通过
@@ -89,6 +115,7 @@ curl http://localhost:8082/api/agentos/health
 - [ ] 数据库迁移已应用
 - [ ] `AGENTOS_DB_PASSWORD` 来自密钥管理，而非默认值
 - [ ] `agentos.cors.allowed-origins` 只包含实际来源
+- [ ] 生产 `AGENTOS_IDP_MODE=oidc`，且健康端点返回的 `idpMode` 不是 DEMO
 - [ ] 健康端点返回 `UP`
 - [ ] 回滚方案已确认（见 RUNBOOK）
 

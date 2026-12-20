@@ -1,0 +1,70 @@
+# d:\myproject\agentos-platform\deploy\k8s\base\agentos-web.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentos-web
+  namespace: agentos
+  labels:
+    app: agentos-web
+spec:
+  selector:
+    app: agentos-web
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentos-web
+  namespace: agentos
+spec:
+  # 控制台是无状态静态资源，可以多副本。
+  replicas: 2
+  selector:
+    matchLabels:
+      app: agentos-web
+  template:
+    metadata:
+      labels:
+        app: agentos-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: agentos-web
+          image: agentos-web:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            # 同一命名空间内的后端服务名；不同环境由 overlay 覆盖。
+            - name: AGENTOS_API_UPSTREAM
+              value: http://agentos-app:8082
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

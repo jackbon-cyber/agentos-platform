@@ -1,0 +1,36 @@
+# d:\myproject\agentos-platform\deploy\docker\nginx.conf.template
+# 由 nginx 官方 entrypoint 在启动时用环境变量渲染：
+# ${AGENTOS_API_UPSTREAM} 默认 http://agentos-app:8082
+
+server {
+  listen 8080;
+  server_name _;
+
+  root /usr/share/nginx/html;
+  index index.html;
+
+  # 单页应用：未匹配到文件的路径交给前端路由，
+  # 否则刷新 /workbench 之类的地址会得到 nginx 的 404。
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+
+  # 同源代理：浏览器只与前端同源，后端无需为每个环境放宽 CORS。
+  location /api/ {
+    proxy_pass ${AGENTOS_API_UPSTREAM};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    # 会话头必须透传，否则所有请求都会变成未认证。
+    proxy_set_header X-AgentOS-Session $http_x_agentos_session;
+    proxy_read_timeout 60s;
+  }
+
+  # 静态资源带内容哈希，可以长期缓存。
+  location /assets/ {
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+  }
+}

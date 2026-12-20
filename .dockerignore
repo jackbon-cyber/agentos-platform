@@ -1,0 +1,20 @@
+# d:\myproject\agentos-platform\.dockerignore
+# 为什么需要：构建上下文越小越快；更重要的是
+# 不能让本地 .env、旧产物或测试报告被打进镜像。
+
+**/target/
+**/node_modules/
+**/dist/
+.git
+.idea
+.cursor
+.env
+.env.*
+**/playwright-report/
+**/test-results/
+
+# 唯一的例外：运行镜像需要那份已通过门禁的可执行 jar。
+# 为什么精确到文件而不是整个 target/：其余产物（classes、测试报告、
+# .original 备份 jar）都不该进镜像。
+!agentos-app/target/
+!agentos-app/target/agentos-app-0.1.0-SNAPSHOT.jar

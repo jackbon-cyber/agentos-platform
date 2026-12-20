@@ -1,0 +1,30 @@
+# d:\myproject\agentos-platform\deploy\k8s\base\kustomization.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# 为什么不列出 secret.example.yaml：它只是模板，
+# apply 它会把占位密码变成真实配置。
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - postgres.yaml
+  - agentos-app.yaml
+  - agentos-web.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+  # migrate-job.yaml 刻意不在此处：它必须在应用滚动之前单独 apply
+  # 并等待完成，混在同一批资源里就无法保证顺序。见 deploy/k8s/README.md。
+
+# 迁移脚本来自源码目录：避免在仓库里维护第二份 SQL 副本。
+configMapGenerator:
+  - name: agentos-migrations
+    files:
+      - migrations/V1__agentos_schema.sql
+      - migrations/V2__session.sql
+      - migrations/V3__skill.sql
+      - migrations/V4__audit.sql
+      - migrations/V5__release.sql
+      - migrations/V6__action_postcondition.sql
+    options:
+      # 固定名字：Job 通过名字引用它，哈希后缀会让引用失效。
+      disableNameSuffixHash: true

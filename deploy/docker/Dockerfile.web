@@ -1,0 +1,21 @@
+# d:\myproject\agentos-platform\deploy\docker\Dockerfile.web
+# 控制台镜像：先构建静态资源，再用 nginx 托管。
+# 为什么不复用后端镜像：静态资源与 API 的生命周期、伸缩需求都不同，
+# 分开才能各自扩缩容。
+
+# ---------- 构建阶段 ----------
+FROM node:20-alpine AS build
+WORKDIR /workspace
+COPY agentos-studio-web/package*.json ./
+RUN npm ci
+COPY agentos-studio-web/ ./
+RUN npm run build
+
+# ---------- 运行阶段 ----------
+FROM nginx:1.27-alpine
+COPY --from=build /workspace/dist /usr/share/nginx/html
+# 通过 nginx 官方模板机制注入上游地址：镜像里不写死后端地址，
+# 同一镜像可在不同环境复用（环境差异只由环境变量表达）。
+COPY deploy/docker/nginx.conf.template /etc/nginx/templates/default.conf.template
+ENV AGENTOS_API_UPSTREAM=http://agentos-app:8082
+EXPOSE 8080

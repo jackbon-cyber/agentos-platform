@@ -1,0 +1,89 @@
+# d:\myproject\agentos-platform\deploy\k8s\base\networkpolicy.yaml
+# 网络策略：默认拒绝所有入站，再逐条放行。
+#
+# 为什么默认拒绝：租户隔离靠应用与 RLS，但数据库端口若对整个命名空间开放，
+# 任何一个被攻破的 Pod 都能直连数据库并绕过全部应用层校验。
+#
+# 前提：集群的 CNI 必须支持 NetworkPolicy，否则这些规则会被静默忽略。
+# 这一点写在这里而不是假设，因为「配了但没生效」比没配更危险。
+
+# 1) 默认拒绝入站
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: agentos
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+# 2) 后端只接受来自 ingress 控制器与前端代理的请求
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agentos-app-ingress
+  namespace: agentos
+spec:
+  podSelector:
+    matchLabels:
+      app: agentos-app
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 8082
+    - from:
+        - podSelector:
+            matchLabels:
+              app: agentos-web
+      ports:
+        - protocol: TCP
+          port: 8082
+---
+# 3) 数据库只接受来自后端与迁移 Job
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agentos-postgres-ingress
+  namespace: agentos
+spec:
+  podSelector:
+    matchLabels:
+      app: agentos-postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: agentos-app
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+# 4) 前端只接受 ingress 控制器
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agentos-web-ingress
+  namespace: agentos
+spec:
+  podSelector:
+    matchLabels:
+      app: agentos-web
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 8080

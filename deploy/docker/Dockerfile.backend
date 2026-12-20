@@ -1,0 +1,35 @@
+# d:\myproject\agentos-platform\deploy\docker\Dockerfile.backend
+# 运行镜像：打包已构建好的 Spring Boot 可执行 jar。
+#
+# 为什么不在镜像里跑 mvn package：
+# 本工程依赖 ontology-platform / agent-platform 的上游构件（见根 pom 的
+# ${ontology.version}、${agentplatform.version}）。这些构件来自外部仓库或
+# 预先安装的本地仓库，在多阶段构建的干净容器里并不存在，
+# 构建会因为「找不到上游依赖」而失败，而不是因为代码有问题。
+#
+# 因此分工是：
+#   CI / 开发者：mvn verify  →  agentos-app/target/agentos-app-*.jar（门禁与产物）
+#   镜像        ：只把已验证的 jar 放进最小运行环境
+# 这样镜像内容与门禁通过的那份产物完全一致，不会出现「镜像里是另一次构建」。
+
+FROM eclipse-temurin:21-jre
+
+# 为什么用非 root：容器被攻破时，root 能做的事远多于一个普通用户。
+RUN groupadd --system --gid 10001 agentos \
+  && useradd --system --uid 10001 --gid agentos --home-dir /app agentos
+
+WORKDIR /app
+# 由 .dockerignore 保证只复制唯一的可执行 jar。
+COPY agentos-app/target/agentos-app-0.1.0-SNAPSHOT.jar /app/agentos-app.jar
+
+USER 10001
+
+EXPOSE 8082
+
+# 为什么显式设置堆上限：容器里 JVM 默认按宿主机内存推导，
+# 在 limits 下容易被 OOMKilled。
+# 为什么 ExitOnOutOfMemoryError：内存耗尽后继续运行只会返回错误的业务结果，
+# 让进程退出交给编排器重启更安全。
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
+
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/agentos-app.jar"]

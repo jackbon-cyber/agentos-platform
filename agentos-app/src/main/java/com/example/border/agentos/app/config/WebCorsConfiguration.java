@@ -35,7 +35,9 @@ public class WebCorsConfiguration implements WebMvcConfigurer {
   public void addCorsMappings(CorsRegistry registry) {
     registry.addMapping("/api/agentos/**")
         .allowedOrigins(allowedOrigins)
-        .allowedMethods("GET", "POST", "OPTIONS")
+        // PUT/DELETE 是回查规则等资源的写操作所需；
+        // 漏掉它们时浏览器预检失败，表现为「页面点了没反应」而没有任何后端日志。
+        .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
         .allowedHeaders("*")
         .maxAge(3600);
   }

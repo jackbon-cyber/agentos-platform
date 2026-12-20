@@ -1,0 +1,120 @@
+# d:\myproject\agentos-platform\deploy\k8s\base\agentos-app.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentos-app
+  namespace: agentos
+  labels:
+    app: agentos-app
+spec:
+  selector:
+    app: agentos-app
+  ports:
+    - name: http
+      port: 8082
+      targetPort: 8082
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentos-app
+  namespace: agentos
+spec:
+  # 多副本的前提是共享会话存储（PostgreSQL），见 docs/adr/0004。
+  replicas: 2
+  selector:
+    matchLabels:
+      app: agentos-app
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: agentos-app
+      annotations:
+        # 配置或密钥变化时手动改这个值以触发滚动更新：
+        # Pod 不会因为 ConfigMap 更新而自动重启。
+        agentos.io/config-revision: "1"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # 给优雅停机留出时间：在途请求需要处理完，
+      # 否则滚动发布时会出现用户可见的 502。
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: agentos-app
+          image: agentos-app:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8082
+              name: http
+          envFrom:
+            - configMapRef:
+                name: agentos-config
+            - secretRef:
+                name: agentos-secrets
+          lifecycle:
+            preStop:
+              exec:
+                # 为什么要 sleep：Pod 从 Endpoints 摘除与发出终止信号是并行的，
+                # 立即退出会让仍然路由到它的请求失败。
+                command: ["sh", "-c", "sleep 5"]
+          startupProbe:
+            # 启动探针：JVM 启动可能超过 liveness 的初始延迟，
+            # 没有它时慢启动会被 liveness 反复重启（CrashLoopBackOff）。
+            httpGet:
+              path: /api/agentos/health
+              port: 8082
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /api/agentos/health
+              port: 8082
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /api/agentos/health
+              port: 8082
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            # 只读根文件系统下，JVM 与 Tomcat 仍需要可写临时目录。
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: agentos-app
+  namespace: agentos
+spec:
+  # 节点维护时至少保留一个可用副本，
+  # 否则驱逐会把服务打到零。
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: agentos-app

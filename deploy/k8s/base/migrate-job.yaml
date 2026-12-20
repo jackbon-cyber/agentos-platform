@@ -1,0 +1,70 @@
+# d:\myproject\agentos-platform\deploy\k8s\base\migrate-job.yaml
+# 数据库迁移 Job。
+#
+# 为什么必须是显式的一步而不是「应用启动时顺手建表」：
+# 迁移失败时应当停在部署之前，而不是让应用带着半套 schema 启动。
+# 多副本同时启动也绝不能让两个实例并发迁移。
+#
+# 为什么用 hook 注解之外的普通 Job + 注解说明：
+# 这里不绑定具体发行工具（Helm/ArgoCD 各有自己的 hook 机制），
+# 而用「先 apply 本 Job 并等待完成，再滚动应用」这一通用顺序。
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: agentos-migrate
+  namespace: agentos
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: pgvector/pgvector:pg16
+          env:
+            - name: PGHOST
+              valueFrom:
+                configMapKeyRef:
+                  name: agentos-config
+                  key: AGENTOS_DB_HOST
+            - name: PGPORT
+              valueFrom:
+                configMapKeyRef:
+                  name: agentos-config
+                  key: AGENTOS_DB_PORT
+            - name: PGDATABASE
+              valueFrom:
+                configMapKeyRef:
+                  name: agentos-config
+                  key: AGENTOS_DB_NAME
+            - name: PGUSER
+              valueFrom:
+                configMapKeyRef:
+                  name: agentos-config
+                  key: AGENTOS_DB_USER
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: agentos-secrets
+                  key: AGENTOS_DB_PASSWORD
+          command: ["sh", "-c"]
+          # 迁移是幂等的（IF NOT EXISTS / DROP POLICY IF EXISTS），
+          # 但顺序不可颠倒：后续脚本依赖前面的表与角色。
+          args:
+            - |
+              set -e
+              for script in V1__agentos_schema.sql V2__session.sql V3__skill.sql \
+                            V4__audit.sql V5__release.sql V6__action_postcondition.sql; do
+                echo "applying ${script}"
+                psql -v ON_ERROR_STOP=1 -f "/migrations/${script}"
+              done
+              echo "migrations applied"
+          volumeMounts:
+            - name: migrations
+              mountPath: /migrations
+              readOnly: true
+      volumes:
+        - name: migrations
+          configMap:
+            name: agentos-migrations
