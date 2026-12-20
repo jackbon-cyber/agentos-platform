@@ -82,6 +82,21 @@
 
 上游 `agent-platform` 无任何 A2UI 契约（已核对全部 jar）。
 
+## 记忆作用域
+
+| 类 | 职责 |
+|---|---|
+| `TenantScopeResolver`（`agentos-agent-bridge`） | 实现上游 `ScopeResolver`，租户来自 `TenantContext` |
+| `MemoryCapabilityConfiguration` | 条件化装配四类记忆能力与解析器 |
+
+设计要点：
+
+- **不自建记忆抽象**：上游已有四类能力、pgvector/mem0 存储与巩固调度，重造会分裂记忆语义。
+- **唯一真正缺口是 `ScopeResolver`**：上游只定义接口，因为它不知道宿主如何确定「当前是谁」。
+- **无租户上下文时失败**，不退化到默认租户——退化会把多个租户的记忆静默混在一起。
+- **默认关闭**（`agentos.memory.enabled`）：记忆持久化用户内容，默认开启等于默认收集。
+- **条件化 Bean 而非「存在但不用」**：存在的 Bean 会被其他组件误注入。
+
 ## agentos-app
 
 装配与协议入口。
