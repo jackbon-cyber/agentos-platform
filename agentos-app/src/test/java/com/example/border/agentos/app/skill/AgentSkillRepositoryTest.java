@@ -1,0 +1,94 @@
+// d:\myproject\agentos-platform\agentos-app\src\test\java\com\example\border\agentos\app\skill\AgentSkillRepositoryTest.java
+package com.example.border.agentos.app.skill;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.example.border.agentos.app.config.SkillCapabilityConfiguration;
+import io.github.itaudio.agentplatform.adapter.skill.jdbc.JdbcSkillRepository;
+import io.github.itaudio.agentplatform.spi.skill.SkillDescriptor;
+import io.github.itaudio.agentplatform.spi.skill.SkillRepository;
+import io.github.itaudio.agentplatform.spi.skill.SkillRepository.SkillRepositoryException;
+import java.util.List;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.postgresql.ds.PGSimpleDataSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * 技能仓库加载测试（真实 PostgreSQL）。
+ *
+ * <p>关键性质：读取 AgentOS 自有表；空内容跳过；查询失败必须抛出而不是返回空列表。
+ *
+ * <p>为什么用真实数据库而不是嵌入式：技能表使用 schema 与 PostgreSQL 特有类型，
+ * 嵌入式数据库无法忠实复现这些语义。
+ */
+class AgentSkillRepositoryTest {
+
+  private static final String HOST = System.getenv().getOrDefault("AGENTOS_DB_HOST", "localhost");
+  private static final String PORT = System.getenv().getOrDefault("AGENTOS_DB_PORT", "55432");
+  private static final String DATABASE = System.getenv().getOrDefault("AGENTOS_DB_NAME", "agentos");
+  private static final String USER = System.getenv().getOrDefault("AGENTOS_DB_USER", "agentos_app");
+  private static final String PASSWORD =
+      System.getenv().getOrDefault("AGENTOS_DB_PASSWORD", "agentos_app");
+
+  private DataSource dataSource;
+  private JdbcTemplate jdbc;
+  private SkillRepository repository;
+
+  @BeforeEach
+  void setUp() {
+    PGSimpleDataSource pg = new PGSimpleDataSource();
+    pg.setUrl("jdbc:postgresql://" + HOST + ":" + PORT + "/" + DATABASE);
+    pg.setUser(USER);
+    pg.setPassword(PASSWORD);
+    dataSource = pg;
+    jdbc = new JdbcTemplate(dataSource);
+    // 表由属主执行迁移创建；应用角色无建表权限，测试不自建表。
+    jdbc.execute("DELETE FROM agentos.agent_skill");
+    repository = SkillCapabilityConfiguration.jdbcSkillRepository(dataSource, 50);
+  }
+
+  @Test
+  @DisplayName("加载：返回带内容的技能，来源为 DB")
+  void loadsSkills() {
+    insert("s1", "审查", "审查变更", "步骤一");
+    insert("s2", "归档", "归档变更", "步骤二");
+
+    List<SkillDescriptor> skills = repository.load();
+
+    assertThat(skills).hasSize(2);
+    assertThat(skills).extracting(SkillDescriptor::id).containsExactlyInAnyOrder("s1", "s2");
+    assertThat(skills).allSatisfy(skill -> assertThat(skill.source()).isEqualTo("DB"));
+  }
+
+  @Test
+  @DisplayName("空内容：被跳过而不是生成空技能")
+  void skipsBlankContent() {
+    insert("empty", "空技能", "无内容", "   ");
+
+    assertThat(repository.load()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("查询失败：抛出仓库异常而不是返回空列表")
+  void queryFailurePropagates() {
+    // 用一个指向不存在表的查询来制造失败：不删除真实表，
+    // 避免测试之间互相影响，也避免依赖建表权限。
+    SkillRepository broken = new JdbcSkillRepository(
+        dataSource::getConnection,
+        "SELECT skill_id, skill_name, skill_description, skill_content"
+            + " FROM agentos.not_existing_skill",
+        50);
+
+    assertThatThrownBy(broken::load).isInstanceOf(SkillRepositoryException.class);
+  }
+
+  private void insert(String id, String name, String description, String content) {
+    jdbc.update("INSERT INTO agentos.agent_skill (skill_id, skill_name, skill_description,"
+            + " skill_content, tenant_id) VALUES (?,?,?,?,?)",
+        id, name, description, content, "tenant-a");
+  }
+}

@@ -97,6 +97,22 @@
 - **默认关闭**（`agentos.memory.enabled`）：记忆持久化用户内容，默认开启等于默认收集。
 - **条件化 Bean 而非「存在但不用」**：存在的 Bean 会被其他组件误注入。
 
+## 技能策展
+
+| 类 | 职责 |
+|---|---|
+| `ContentRequiredSkillRepository` | 装饰器：过滤无内容的技能 |
+| `SkillCapabilityConfiguration` | 注册 JDBC 仓库（读 `agentos.agent_skill`）、扫描器注册表与 `SkillCapability` |
+| `V3__skill.sql` | `agentos.agent_skill`（含 `tenant_id`） |
+
+设计要点：
+
+- **复用上游**：仓库适配器、扫描器、策展服务与用量追踪均已由 `agent-platform` 提供。
+- **必须自定义查询**：上游 `DEFAULT_QUERY` 读 `agent_skill`，在 AgentOS 中该表不存在，沿用会得到「表不存在」而非「技能为空」。
+- **空内容过滤放在宿主侧**：上游 JDBC 仓库会返回空内容行；空技能只占预算无信息。
+- **安全扫描默认开启，晋升默认需审批**：技能内容直接进入模型上下文，是不可信输入。
+- **查询失败抛异常而非返回空列表**：否则「配置错了」会表现为「没有技能」。
+
 ## agentos-app
 
 装配与协议入口。
