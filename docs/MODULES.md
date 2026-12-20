@@ -48,9 +48,21 @@
 
 设计要点：
 
+- 能力标识必须是上游契约值 `rag.ontology`（`CapabilityConfigSchema.CAPABILITY_IDS`），自造标识会被注册表拒绝。
 - **失败放在 `validate`**：`apply` 时智能体已部分构建，失败会留下半成品。
 - **空子图不注入片段**：空片段只占 token，且让「有语义」与「无语义」无法区分。
 - **不自建记忆存储**：复用上游 `ShortTermMemoryPort` / `WorkingMemoryPort` 等端口。
+
+## A2A 发现
+
+| 类 | 职责 |
+|---|---|
+| `AgentCard` / `AgentSkill` / `AgentCapabilityDescriptor`（`agentos-spi`） | 智能体自描述契约 |
+| `AgentCardFactory` | 由真实能力与动作目录生成卡片，避免手写漂移 |
+| `AgentCardRegistry` | 注册与按名称发现（不存在返回空） |
+| `A2aController` | `GET /api/agentos/a2a/agents[/{name}]`，需会话认证 |
+
+上游 `agent-platform` 提供子智能体执行端口与多智能体能力，但没有 Agent Card 或发现协议，因此这一层由 AgentOS 定义。
 
 ## agentos-app
 
