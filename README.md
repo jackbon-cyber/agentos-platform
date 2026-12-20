@@ -19,7 +19,7 @@ AgentOS 的**控制面与编排面**：在 [`ontology-platform`](https://github.
 | Memory 架构与作用域接线 | ✅ 已实现并验证 |
 | Reflection 与 Skill Evolution | ✅ 已实现并验证（Skill 仓库 / 策展 / 使用追踪） |
 | 运营治理体系（审计轨迹） | ✅ 已实现并验证 |
-| AI Infra（GPU/NPU、微调、推理服务） | ⬜ 规划为外部能力接入 |
+| AI Infra（GPU/NPU、微调、推理服务） | ➖ 不在本项目范围（由外部推理服务提供，通过标准模型接口接入） |
 
 ## 模块
 
