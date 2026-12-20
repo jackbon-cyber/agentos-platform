@@ -1,8 +1,10 @@
 # AgentOS Platform
 
+**AgentOS 控制与编排平面**：本体-智能体语义桥接、MCP 暴露、动作校验。
+
 AgentOS 的**控制面与编排面**：在 [`ontology-platform`](https://github.com/jackbon-cyber/ontology-platform)（业务语义）与 [`agent-platform`](https://github.com/jackbon-cyber/agent-platform)（智能体底座）之上做集成，不复制它们的源码。
 
-> 本仓库不是一个「更复杂的 Agent 框架」。它承载的是两个平台之间的通道，以及 AgentOS 层面的新能力（编排、互操作、交互、治理）。
+> 本仓库不是一个「更复杂的 Agent 框架」，也不是智能体底座本身。它承载的是两个平台之间的通道，以及 AgentOS 层面的新能力（编排、互操作、交互、治理）。
 
 ## 当前状态
 
@@ -11,10 +13,12 @@ AgentOS 的**控制面与编排面**：在 [`ontology-platform`](https://github.
 | Ontology ↔ Agent 语义桥（上下文 / MCP / Action 校验） | ✅ 已实现并验证 |
 | 幂等与租户隔离持久化 | ✅ 已实现并验证 |
 | 控制台（语义上下文 / MCP / Action） | ✅ 已实现并验证 |
-| A2UI 交互运行时 | ⬜ 未开始 |
-| A2A / Agent Card | ⬜ 未开始 |
-| Reflection 与 Skill Evolution | ⬜ 未开始 |
-| 运营治理体系 | ⬜ 未开始 |
+| 多实例会话共享 | ✅ 已实现并验证 |
+| A2A / Agent Card | ✅ 已实现并验证 |
+| A2UI 交互运行时 | ✅ 已实现并验证 |
+| Memory 架构与作用域接线 | ✅ 已实现并验证 |
+| Reflection 与 Skill Evolution | ✅ 已实现并验证（Skill 仓库 / 策展 / 使用追踪） |
+| 运营治理体系（审计轨迹） | ✅ 已实现并验证 |
 | AI Infra（GPU/NPU、微调、推理服务） | ⬜ 规划为外部能力接入 |
 
 ## 模块
