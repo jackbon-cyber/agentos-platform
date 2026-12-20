@@ -113,6 +113,23 @@
 - **安全扫描默认开启，晋升默认需审批**：技能内容直接进入模型上下文，是不可信输入。
 - **查询失败抛异常而非返回空列表**：否则「配置错了」会表现为「没有技能」。
 
+## 审计轨迹
+
+| 类 | 职责 |
+|---|---|
+| `V4__audit.sql` | `agentos.audit_event`，启用并 FORCE 行级安全 |
+| `JdbcAuditEventStore` | 实现上游 `AuditEventStore`：只追加、按租户作用域读写 |
+| `AuditDetailRedactor` | 写入前遮蔽敏感键的值 |
+| `AuditController` | `GET /api/agentos/audit/events`，需会话认证 |
+
+设计要点：
+
+- **只追加**：数据库只授予 `SELECT/INSERT`，不提供更新或删除端点——可修改的审计记录不可信。
+- **写入时脱敏**：明文一旦落盘，备份与导出都是泄漏面。
+- **不用 `RedactionPolicy.forText`**：它为日志设计，会截断并附加摘要，审计详情必须无损；只复用其敏感键判定与掩码常量。
+- **无租户上下文返回空**：「没有上下文」不等于「可以看所有租户」。
+- **必须显式事务**：`set_config(..., true)` 只在当前事务有效，需 `setAutoCommit(false)`（与 `JdbcIdempotencyStore` 一致）。
+
 ## agentos-app
 
 装配与协议入口。
