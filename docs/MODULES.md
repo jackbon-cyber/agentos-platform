@@ -64,6 +64,24 @@
 
 上游 `agent-platform` 提供子智能体执行端口与多智能体能力，但没有 Agent Card 或发现协议，因此这一层由 AgentOS 定义。
 
+## A2UI 界面描述
+
+| 类 | 职责 |
+|---|---|
+| `UiSurface` / `UiComponent` / `UiComponentType`（`agentos-spi`） | 受限组件描述契约 |
+| `UiSurfaceValidator` | 空表面、重复标识、脚本内容、事件处理器属性 |
+| `UiSurfaceRenderer` | 按类型分派为纯文本视图 |
+| `UiSurfaceController` | `POST /api/agentos/ui/surfaces/validate`，需会话认证 |
+| `SurfaceRenderer`（前端） | 按类型白名单渲染，文本一律作为文本节点 |
+
+设计要点：
+
+- **类型是枚举白名单**：智能体输出不可信，未知类型一律拒绝，不做「尽力渲染」。
+- **非法表面返回 200 + `valid=false`**：这是校验结果而非请求错误，调用方需要逐条原因。
+- **绝不用 `dangerouslySetInnerHTML`**：后端校验 + 前端文本节点，双重防护。
+
+上游 `agent-platform` 无任何 A2UI 契约（已核对全部 jar）。
+
 ## agentos-app
 
 装配与协议入口。
