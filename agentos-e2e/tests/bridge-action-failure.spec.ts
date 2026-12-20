@@ -12,7 +12,7 @@ test('重复幂等键时展示冲突原因且不展示成功', async ({ page }) 
   await login(page);
   await page.getByRole('menuitem', { name: /Action Studio/ }).click();
 
-  await page.getByLabel('动作').fill('ChangeLevel');
+  await page.getByLabel('动作', { exact: true }).fill('ChangeLevel');
   await page.getByLabel('幂等键').fill(`e2e-${Date.now()}`);
 
   // 第一次执行成功。

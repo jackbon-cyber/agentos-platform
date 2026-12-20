@@ -10,18 +10,21 @@ import com.example.border.platform.action.ActionOutcome;
 import com.example.border.platform.action.ActionEngine;
 import com.example.border.platform.action.ActionRequest;
 import com.example.border.platform.action.ActionStatus;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Action 适配器：先过校验链，再驱动上游动作引擎。
+ * Action 适配器：先过校验链，再驱动上游动作引擎，最后回查业务状态。
  *
  * <p>为什么校验必须在引擎之前：引擎一旦执行就产生外部副作用，
  * 之后无论怎样回滚都无法保证「没有发生过」。
+ *
+ * <p>为什么回查在引擎之后而不是依赖引擎的返回值：
+ * 下游返回成功只说明请求被接收，业务状态是否真的改变只能回读确认。
  */
 public class OntologyActionAdapter {
 
   private static final String TRACE_ID = "trace_id";
-
   /** 等待人工审批。 */
   private static final String STATUS_PENDING_APPROVAL = "PENDING_APPROVAL";
 
@@ -36,19 +39,25 @@ public class OntologyActionAdapter {
 
   private final ActionEngine actionEngine;
   private final ActionValidationChain validationChain;
+  private final ActionPostconditionGuard postconditionGuard;
 
   /**
    * 构造适配器。
    *
    * @param actionEngine 上游动作引擎
    * @param validationChain 校验链
+   * @param postconditionGuard 后置校验守卫
    */
-  public OntologyActionAdapter(ActionEngine actionEngine, ActionValidationChain validationChain) {
-    if (actionEngine == null || validationChain == null) {
-      throw new IllegalArgumentException("动作引擎与校验链不能为空");
+  public OntologyActionAdapter(
+      ActionEngine actionEngine,
+      ActionValidationChain validationChain,
+      ActionPostconditionGuard postconditionGuard) {
+    if (actionEngine == null || validationChain == null || postconditionGuard == null) {
+      throw new IllegalArgumentException("动作引擎、校验链与后置校验守卫不能为空");
     }
     this.actionEngine = actionEngine;
     this.validationChain = validationChain;
+    this.postconditionGuard = postconditionGuard;
   }
 
   /**
@@ -81,10 +90,36 @@ public class OntologyActionAdapter {
           AgentOsErrorCode.UPSTREAM_FAILURE, "上游动作执行失败: " + exception.getMessage());
     }
 
-    return new BridgeActionResponse(
-        request.actionId(),
-        mapStatus(outcome.status()),
-        Map.of("outcome", String.valueOf(outcome.result())));
+    // 引擎已执行完成：无论结果如何都要回查，因为「失败」也可能是下游已生效但响应丢失。
+    PostconditionOutcome postcondition = postconditionGuard.verify(request);
+
+    Map<String, Object> result = new LinkedHashMap<>();
+    result.put("outcome", String.valueOf(outcome.result()));
+    result.put(BridgeActionResponse.RESULT_VERDICT, postcondition.verdict().name());
+    if (postcondition.actualValue() != null) {
+      result.put(BridgeActionResponse.RESULT_ACTUAL, postcondition.actualValue());
+    }
+    if (postcondition.compensation() != null) {
+      result.put(
+          BridgeActionResponse.RESULT_COMPENSATION,
+          postcondition.compensation().outcome().name());
+      result.put(
+          BridgeActionResponse.RESULT_COMPENSATION_DETAIL,
+          String.valueOf(postcondition.compensation().detail()));
+    }
+
+    if (postcondition.failed()) {
+      // 动作已执行但结果不可信：必须是错误，而不是带备注的成功。
+      throw new BridgeException(
+          AgentOsErrorCode.POSTCONDITION_UNVERIFIED,
+          "后置校验未通过: verdict="
+              + postcondition.verdict()
+              + ", expected/actual="
+              + postcondition.actualValue()
+              + (postcondition.compensationFailed() ? "；补偿亦失败" : ""));
+    }
+
+    return new BridgeActionResponse(request.actionId(), mapStatus(outcome.status()), result);
   }
 
   /**

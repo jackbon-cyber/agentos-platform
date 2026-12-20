@@ -9,6 +9,7 @@ import type {
   ErrorResponse,
   HealthStatus,
   McpResponse,
+  PostconditionRule,
   ReleaseEnvironment,
   ReleaseRecord,
   UiSurface,
@@ -57,6 +58,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   RELEASE_VERSION_CONFLICT: '该版本已登记，版本内容不可覆盖',
   RELEASE_CONFLICT: '发布冲突，请稍后重试',
   RELEASE_NOTHING_TO_ROLLBACK: '没有可回滚的历史版本',
+  POSTCONDITION_UNVERIFIED: '动作已执行，但业务状态回查未通过',
 };
 
 /** 桥接层调用错误。 */
@@ -286,6 +288,32 @@ export function fetchHealth(): Promise<HealthStatus> {
 export interface UiSurfaceValidation {
   valid: boolean;
   issues: string[];
+}
+
+/** 列出当前租户的回查规则。 */
+export function listPostconditionRules(): Promise<PostconditionRule[]> {
+  return getJson<PostconditionRule[]>('/api/agentos/action-governance/postconditions');
+}
+
+/** 新增或更新一个动作的回查规则。 */
+export function savePostconditionRule(
+  actionId: string,
+  rule: Omit<PostconditionRule, 'actionId'>,
+): Promise<PostconditionRule> {
+  return requestJson<PostconditionRule>(
+    'PUT',
+    `/api/agentos/action-governance/postconditions/${encodeURIComponent(actionId)}`,
+    rule,
+  );
+}
+
+/** 删除一个动作的回查规则。 */
+export function deletePostconditionRule(actionId: string): Promise<void> {
+  return requestJson<void>(
+    'DELETE',
+    `/api/agentos/action-governance/postconditions/${encodeURIComponent(actionId)}`,
+    undefined,
+  );
 }
 
 /** 校验一个 UI 表面。 */

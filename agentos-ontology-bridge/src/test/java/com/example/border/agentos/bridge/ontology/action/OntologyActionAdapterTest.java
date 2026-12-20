@@ -15,12 +15,14 @@ import com.example.border.agentos.spi.dto.BridgeActionRequest;
 import com.example.border.agentos.spi.dto.BridgeActionResponse;
 import com.example.border.agentos.spi.error.AgentOsErrorCode;
 import com.example.border.agentos.spi.error.BridgeException;
+import com.example.border.agentos.spi.postcondition.PostconditionRule;
 import com.example.border.platform.action.ActionEngine;
 import com.example.border.platform.action.ActionOutcome;
 import com.example.border.platform.action.ActionRequest;
 import com.example.border.platform.action.ActionStatus;
 import com.example.border.platform.action.Precondition;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -38,11 +40,64 @@ class OntologyActionAdapterTest {
 
   private OntologyActionAdapter adapter(
       ActionEngine engine, boolean authorized, boolean precondition) {
+    return adapter(engine, authorized, precondition, noRuleGuard());
+  }
+
+  private OntologyActionAdapter adapter(
+      ActionEngine engine,
+      boolean authorized,
+      boolean precondition,
+      ActionPostconditionGuard guard) {
     ActionValidationChain chain = new ActionValidationChain(
         (tenantId, actionId) -> authorized,
         req -> precondition,
         new InMemoryIdempotencyStore());
-    return new OntologyActionAdapter(engine, chain);
+    return new OntologyActionAdapter(engine, chain, guard);
+  }
+
+  /** 未配置回查规则的守卫：动作成功，但结果未被验证。 */
+  private ActionPostconditionGuard noRuleGuard() {
+    return guardWithRule(null, Optional.empty());
+  }
+
+  /** 带固定回读结果的守卫；规则为 {@code null} 表示未配置。 */
+  private ActionPostconditionGuard guardWithRule(String expected, Optional<String> actual) {
+    return new ActionPostconditionGuard(
+        registryOf(
+            expected == null
+                ? Optional.empty()
+                : Optional.of(
+                    new PostconditionRule(
+                        "ChangeLevel", "customer:C001:level", expected, true, null))),
+        (tenantId, stateKey) -> actual,
+        (tenantId, actionId, key, compensationAction, reason) -> {
+          throw new IllegalStateException("本用例未配置补偿动作");
+        });
+  }
+
+  /** 固定规则的注册表替身。 */
+  private PostconditionRuleRegistry registryOf(Optional<PostconditionRule> rule) {
+    return new PostconditionRuleRegistry() {
+      @Override
+      public Optional<PostconditionRule> find(String tenantId, String actionId) {
+        return rule;
+      }
+
+      @Override
+      public java.util.List<PostconditionRule> list(String tenantId) {
+        return rule.map(java.util.List::of).orElseGet(java.util.List::of);
+      }
+
+      @Override
+      public void save(String tenantId, PostconditionRule ignored) {
+        throw new UnsupportedOperationException("适配器不应写规则");
+      }
+
+      @Override
+      public int delete(String tenantId, String actionId) {
+        throw new UnsupportedOperationException("适配器不应删规则");
+      }
+    };
   }
 
   @Test
@@ -101,5 +156,54 @@ class OntologyActionAdapterTest {
         .isEqualTo(AgentOsErrorCode.IDEMPOTENCY_CONFLICT);
 
     verify(engine, times(1)).execute(any(ActionRequest.class), anyMap(), any(Precondition.class));
+  }
+
+  @Test
+  @DisplayName("未配置规则：成功但响应显式标注未校验")
+  void withoutRuleMarksNotConfigured() {
+    ActionEngine engine = mock(ActionEngine.class);
+    when(engine.execute(any(ActionRequest.class), anyMap(), any(Precondition.class)))
+        .thenReturn(ActionOutcome.of(ActionStatus.SUCCEEDED, Map.of()));
+
+    BridgeActionResponse response = adapter(engine, true, true).execute(request());
+
+    // 关键：不能因为「没校验」就把结果说成已验证。
+    assertThat(response.result())
+        .containsEntry(
+            BridgeActionResponse.RESULT_VERDICT,
+            com.example.border.agentos.spi.postcondition.PostconditionVerdict.NOT_CONFIGURED.name());
+  }
+
+  @Test
+  @DisplayName("回查一致：响应标注 VERIFIED")
+  void verifiedWhenStateMatches() {
+    ActionEngine engine = mock(ActionEngine.class);
+    when(engine.execute(any(ActionRequest.class), anyMap(), any(Precondition.class)))
+        .thenReturn(ActionOutcome.of(ActionStatus.SUCCEEDED, Map.of()));
+
+    BridgeActionResponse response =
+        adapter(engine, true, true, guardWithRule("VIP", Optional.of("VIP"))).execute(request());
+
+    assertThat(response.result())
+        .containsEntry(
+            BridgeActionResponse.RESULT_VERDICT,
+            com.example.border.agentos.spi.postcondition.PostconditionVerdict.VERIFIED.name())
+        .containsEntry(BridgeActionResponse.RESULT_ACTUAL, "VIP");
+  }
+
+  @Test
+  @DisplayName("回查不符：抛 POSTCONDITION_UNVERIFIED，而不是带备注的成功")
+  void mismatchThrows() {
+    ActionEngine engine = mock(ActionEngine.class);
+    when(engine.execute(any(ActionRequest.class), anyMap(), any(Precondition.class)))
+        .thenReturn(ActionOutcome.of(ActionStatus.SUCCEEDED, Map.of()));
+
+    OntologyActionAdapter adapter =
+        adapter(engine, true, true, guardWithRule("VIP", Optional.of("NORMAL")));
+
+    assertThatThrownBy(() -> adapter.execute(request()))
+        .isInstanceOf(BridgeException.class)
+        .extracting(e -> ((BridgeException) e).errorCode())
+        .isEqualTo(AgentOsErrorCode.POSTCONDITION_UNVERIFIED);
   }
 }

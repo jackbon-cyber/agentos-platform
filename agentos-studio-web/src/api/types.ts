@@ -44,6 +44,18 @@ export interface ActionResponse {
   result: Record<string, unknown>;
 }
 
+/** 后置校验判定，与后端 PostconditionVerdict 保持一致。 */
+export type PostconditionVerdict = 'VERIFIED' | 'MISMATCH' | 'ABSENT' | 'NOT_CONFIGURED';
+
+/** 回查规则，与后端 PostconditionRule 保持一致。 */
+export interface PostconditionRule {
+  actionId: string;
+  stateKey: string;
+  expectedValue: string | null;
+  requirePresent: boolean;
+  compensationAction: string | null;
+}
+
 /** 制品类型，与后端 ArtifactKind 保持一致。 */
 export type ArtifactKind = 'ONTOLOGY' | 'AGENT' | 'ACTION' | 'POLICY';
 

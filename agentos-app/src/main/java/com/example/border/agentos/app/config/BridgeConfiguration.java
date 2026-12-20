@@ -3,13 +3,19 @@ package com.example.border.agentos.app.config;
 
 import com.example.border.agentos.bridge.ontology.OntologyContextAdapter;
 import com.example.border.agentos.bridge.ontology.OntologyMcpAdapter;
+import com.example.border.agentos.bridge.ontology.action.ActionPostconditionGuard;
+import com.example.border.agentos.bridge.ontology.action.ActionCompensator;
 import com.example.border.agentos.bridge.ontology.action.ActionValidationChain;
 import com.example.border.agentos.bridge.ontology.action.AuthorizationChecker;
+import com.example.border.agentos.bridge.ontology.action.BusinessStateReader;
 import com.example.border.agentos.bridge.ontology.action.IdempotencyStore;
 import com.example.border.agentos.bridge.ontology.action.OntologyActionAdapter;
+import com.example.border.agentos.bridge.ontology.action.PostconditionRuleRegistry;
 import com.example.border.agentos.bridge.ontology.action.PreconditionChecker;
+import com.example.border.agentos.app.persistence.JdbcActionCompensator;
+import com.example.border.agentos.app.persistence.JdbcBusinessStateReader;
 import com.example.border.agentos.app.persistence.JdbcIdempotencyStore;
-import com.example.border.agentos.bridge.ontology.action.IdempotencyStore;
+import com.example.border.agentos.app.persistence.JdbcPostconditionRuleRegistry;
 import com.example.border.platform.action.ActionEngine;
 import com.example.border.platform.action.ActionExecutor;
 import com.example.border.platform.action.ActionOutcome;
@@ -104,6 +110,55 @@ public class BridgeConfiguration {
     return new ActionEngine(
         executor, new RiskAssessor(), new ApprovalWorkflow(), new ResultVerifier(),
         new InMemoryActionAudit());
+  }
+
+  /**
+   * 回查规则存储。
+   *
+   * @param dataSource 数据源
+   * @return 规则存储
+   */
+  @Bean
+  public JdbcPostconditionRuleRegistry postconditionRuleRegistry(DataSource dataSource) {
+    return new JdbcPostconditionRuleRegistry(dataSource);
+  }
+
+  /**
+   * 业务状态回读。
+   *
+   * @param dataSource 数据源
+   * @return 回读端口
+   */
+  @Bean
+  public BusinessStateReader businessStateReader(DataSource dataSource) {
+    return new JdbcBusinessStateReader(dataSource);
+  }
+
+  /**
+   * 补偿执行。
+   *
+   * @param dataSource 数据源
+   * @return 补偿端口
+   */
+  @Bean
+  public ActionCompensator actionCompensator(DataSource dataSource) {
+    return new JdbcActionCompensator(dataSource);
+  }
+
+  /**
+   * 后置校验守卫。
+   *
+   * @param ruleRegistry 规则存储
+   * @param stateReader 状态回读
+   * @param compensator 补偿执行
+   * @return 守卫
+   */
+  @Bean
+  public ActionPostconditionGuard actionPostconditionGuard(
+      PostconditionRuleRegistry ruleRegistry,
+      BusinessStateReader stateReader,
+      ActionCompensator compensator) {
+    return new ActionPostconditionGuard(ruleRegistry, stateReader, compensator);
   }
 
   /**
@@ -204,7 +259,9 @@ public class BridgeConfiguration {
    */
   @Bean
   public OntologyActionAdapter ontologyActionAdapter(
-      ActionEngine actionEngine, ActionValidationChain chain) {
-    return new OntologyActionAdapter(actionEngine, chain);
+      ActionEngine actionEngine,
+      ActionValidationChain chain,
+      ActionPostconditionGuard postconditionGuard) {
+    return new OntologyActionAdapter(actionEngine, chain, postconditionGuard);
   }
 }

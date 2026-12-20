@@ -48,7 +48,7 @@ npm test
 | `workbench/workspace-registry.test.tsx` | 八个工作区齐全、key 唯一、不可用工作区必给原因 |
 | `workbench/Workbench.test.tsx` | 导航列出八个工作区 / 切换只渲染对应内容 / 不可用工作区显示原因且无表格 / 健康检查正常与不可达 |
 | `pages/ContextPage.test.tsx` | 成功渲染 / 失败只展示错误 |
-| `pages/ActionPage.test.tsx` | 成功状态 / 失败绝不展示成功标记 |
+| `pages/ActionPage.test.tsx` | 成功展示判定 / `NOT_CONFIGURED` 不显示为通过 / 失败不展示成功 / 回查失败 / 规则保存后刷新 |
 | `pages/ActionStudioPage.test.tsx` | 合法表面判定 / 非法表面列出问题 |
 | `pages/AgentStudioPage.test.tsx` | 卡片与技能数 / 失败展示错误码 |
 | `pages/GovernanceCenterPage.test.tsx` | 审计事件渲染 / 失败不被空表格冒充 |
@@ -70,6 +70,7 @@ npx playwright test
 | `audit-trail.spec.ts` | 未认证 401；已认证可读且端点只读 |
 | `release-center.spec.ts` | 未认证发布 401；发布 → 生效 → 回滚 → 恢复，并断言审计留痕 |
 | `fde-workbench.spec.ts` | 遍历八个工作区均可到达且未接入者给出原因；Release Center 工作区完成真实发布与回滚 |
+| `action-postcondition.spec.ts` | 未配置规则时动作成功但标注未校验；配置规则后回查一致为 `VERIFIED`、不符返回 422 |
 
 `webServer` 会自动拉起后端与控制台；已运行的实例会被复用。
 

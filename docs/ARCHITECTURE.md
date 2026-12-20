@@ -116,8 +116,16 @@ BridgeController.action
         3. IdempotencyStore.tryAcquire（数据库唯一约束）
         失败即短路，绝不执行副作用
     → ActionEngine.execute
+    → ActionPostconditionGuard.verify
+        读回查规则 → 回读业务状态 → 判定 → 失败则补偿
     → 状态映射 → BridgeActionResponse
 ```
+
+**后置校验**：`VERIFIED` / `MISMATCH` / `ABSENT` / `NOT_CONFIGURED`。
+`NOT_CONFIGURED` 表示动作成功但结果未被验证，**不等同于通过**：
+未配置规则时响应与审计都会显式标注，而不是默认通过。
+`MISMATCH` 与 `ABSENT` 返回 `POSTCONDITION_UNVERIFIED`（422），并尽力补偿；
+补偿失败不会改写主判定，但会一并记录。
 
 顺序不可调整：幂等占用必须在副作用之前，授权必须在幂等之前（否则未授权请求也会占用幂等键，导致合法重试被拒）。
 

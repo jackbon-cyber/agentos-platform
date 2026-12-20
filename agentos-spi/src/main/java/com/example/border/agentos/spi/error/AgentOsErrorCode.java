@@ -49,7 +49,10 @@ public enum AgentOsErrorCode {
   RELEASE_CONFLICT(409, "发布冲突，请稍后重试"),
 
   /** 没有可回滚的历史版本。 */
-  RELEASE_NOTHING_TO_ROLLBACK(409, "没有可回滚的历史版本");
+  RELEASE_NOTHING_TO_ROLLBACK(409, "没有可回滚的历史版本"),
+
+  /** 动作已执行，但回查业务状态未通过校验。 */
+  POSTCONDITION_UNVERIFIED(422, "动作已执行，但业务状态回查未通过");
 
   private final int httpStatus;
   private final String defaultMessage;

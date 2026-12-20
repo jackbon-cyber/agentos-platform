@@ -15,6 +15,18 @@ public record BridgeActionResponse(String actionId, String status, Map<String, O
   /** 已执行。 */
   public static final String STATUS_EXECUTED = "EXECUTED";
 
+  /** 结果字段：后置校验判定。 */
+  public static final String RESULT_VERDICT = "postcondition_verdict";
+
+  /** 结果字段：回读到的实际值。 */
+  public static final String RESULT_ACTUAL = "postcondition_actual";
+
+  /** 结果字段：补偿结果。 */
+  public static final String RESULT_COMPENSATION = "compensation_outcome";
+
+  /** 结果字段：补偿说明。 */
+  public static final String RESULT_COMPENSATION_DETAIL = "compensation_detail";
+
   public BridgeActionResponse {
     result = result == null ? Map.of() : Map.copyOf(result);
   }
