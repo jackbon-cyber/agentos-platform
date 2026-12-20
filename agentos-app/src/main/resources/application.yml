@@ -15,3 +15,13 @@ spring:
 agentos:
   ontology:
     model-version: ontology-v3
+  idp:
+    # demo：不校验 IdP 令牌，仅用于本地运行；oidc：必须校验签名与声明。
+    # 为什么不默认 oidc：本地与测试没有 IdP，但默认 demo 的前提是
+    # 健康检查会显式暴露当前模式，生产部署必须以环境变量覆盖。
+    mode: ${AGENTOS_IDP_MODE:demo}
+    issuer: ${AGENTOS_IDP_ISSUER:}
+    client-id: ${AGENTOS_IDP_CLIENT_ID:}
+    jwks-uri: ${AGENTOS_IDP_JWKS_URI:}
+    workspace-claim: ${AGENTOS_IDP_WORKSPACE_CLAIM:workspace_id}
+    role-claim: ${AGENTOS_IDP_ROLE_CLAIM:role}

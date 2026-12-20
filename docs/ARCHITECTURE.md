@@ -55,7 +55,35 @@ AgentOS Platform 是控制面与编排面：它不重新实现业务语义（属
 | 租户来源 | 会话所属 Workspace 的归属，**不采信请求体或请求头中的 tenant** |
 | 会话存储 | PostgreSQL（`agentos.session`、`agentos.session_revocation`），多实例共享；`agentos.session.store=memory` 仅用于测试 |
 
+### 认证模式
+
+身份由 `IdpAuthenticator` 决定，模式必须显式配置：
+
+| 模式 | 配置 | 行为 |
+|---|---|---|
+| `demo`（默认） | `agentos.idp.mode=demo` | **不校验 IdP 令牌**，只认识已登记的演示账号。健康响应与登录页会显式标注 |
+| `oidc` | `AGENTOS_IDP_MODE=oidc` 且配置 `issuer`、`client-id` | 验签 + 校验声明，身份取自令牌 `sub` |
+
+OIDC 模式下（`agentos-app/.../security/oidc/`）：
+
+```
+解析结构 → 算法白名单 → 验签(JWKS 公钥) → iss/aud/exp/nbf/sub → 映射身份 → 签发会话
+```
+
+| 要点 | 说明 |
+|---|---|
+| 算法 | 只接受 RS256/384/512、ES256/384/512；**拒绝** `none` 与 HMAC（防算法混淆） |
+| issuer | 精确匹配，不是前缀匹配 |
+| 公钥 | 取自 `agentos.idp.jwks-uri`（缺省为 `<issuer>/.well-known/jwks.json`），TTL 缓存 |
+| 身份来源 | 令牌 `sub`；请求体的 `userId` 在 OIDC 模式下被忽略 |
+| Workspace / 角色 | 声明或组映射；缺 Workspace 直接拒绝，缺角色降级为 `VIEWER` |
+| 会话令牌 | 平台签发的随机令牌，**不是** IdP 令牌（IdP 令牌无法被平台撤销） |
+
+> `oidc` 模式缺少 `issuer` 或 `client-id` 时应用**启动失败**，不会静默回退到演示模式：
+> 「以为接了 IdP 其实没有」比启动失败危险得多。
+
 登录示例：
+
 
 ```powershell
 $login = Invoke-RestMethod -Method Post -Uri http://localhost:8082/api/agentos/auth/login `
@@ -157,4 +185,7 @@ CREATE TABLE agentos.idempotency_record (
 ## 已知边界
 
 - `ActionValidationChain` 的授权与前置检查在阶段 0 使用可替换的最小实现，接入真实 RBAC 与业务规则时会替换为上游实现。
-- 演示账号（`demo-user` / Workspace `ws-a`）由 `SecurityConfiguration` 硬编码，仅用于本地运行；真实部署由 IdP 网关完成协议适配。
+- 演示账号（`demo-user` / Workspace `ws-a`）由 `SecurityConfiguration` 硬编码，仅用于本地运行。
+- 认证模式为 `demo` 时 IdP 令牌**不被校验**：这只是本地运行的便利，不是安全配置。
+  生产部署必须设置 `AGENTOS_IDP_MODE=oidc` 并配置 `issuer`、`client-id`。
+- 当前前端把 IdP 令牌直接交给后端，浏览器端的授权码（PKCE）重定向流程尚未实现。

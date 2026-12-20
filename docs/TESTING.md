@@ -28,10 +28,13 @@ mvn verify
 | agentos-spi | `AgentOsErrorCodeTest`、`BridgeRequestValidatorTest` | 28 |
 | agentos-release-center | `ReleaseServiceTest` | 11 |
 | agentos-ontology-bridge | `OntologyContextAdapterTest`、`OntologyMcpAdapterTest`、`ActionValidationChainTest`、`OntologyActionAdapterTest` | 16 |
-| agentos-app | `BridgeControllerTest`、`HealthControllerTest`、`JdbcIdempotencyStoreTest`、`TenantResolutionFilterTest`、`BridgeEndToEndTest`、`ActionPreconditionFailureTest`、`JdbcReleaseRepositoryTest`、`ReleaseControllerTest` | 41 |
+| agentos-app | `BridgeControllerTest`、`HealthControllerTest`、`JdbcIdempotencyStoreTest`、`TenantResolutionFilterTest`、`BridgeEndToEndTest`、`ActionPreconditionFailureTest`、`JdbcReleaseRepositoryTest`、`ReleaseControllerTest`、`JdbcPostconditionStoreTest`、`ActionGovernanceControllerTest`、`AuthControllerTest`、`OidcTokenVerifierTest`、`ClaimMapperTest`、`IdpAuthenticatorTest`、`OidcEndToEndTest` | 135 |
 
 > `JdbcReleaseRepositoryTest` 包含一个真实多线程用例：四个线程在同一 (制品, 环境) 上并发发布，
 > 断言锁内读到的历史长度两两不同。这是并发正确性的唯一可信证据，内存替身无法证明。
+
+> `OidcEndToEndTest` 启动一个真实的本地 JWKS HTTP 服务，用真实 RSA 密钥对签发并校验令牌：
+> 公钥解析（Base64URL、模数前导零）这一最易出错的一环，用替身就永远是对的。
 
 ```
 
@@ -49,6 +52,7 @@ npm test
 | `workbench/Workbench.test.tsx` | 导航列出八个工作区 / 切换只渲染对应内容 / 不可用工作区显示原因且无表格 / 健康检查正常与不可达 |
 | `pages/ContextPage.test.tsx` | 成功渲染 / 失败只展示错误 |
 | `pages/ActionPage.test.tsx` | 成功展示判定 / `NOT_CONFIGURED` 不显示为通过 / 失败不展示成功 / 回查失败 / 规则保存后刷新 |
+| `pages/LoginPage.test.tsx` | 演示模式告警可见 / OIDC 模式不告警 / 成功回调 / 失败不回调 |
 | `pages/ActionStudioPage.test.tsx` | 合法表面判定 / 非法表面列出问题 |
 | `pages/AgentStudioPage.test.tsx` | 卡片与技能数 / 失败展示错误码 |
 | `pages/GovernanceCenterPage.test.tsx` | 审计事件渲染 / 失败不被空表格冒充 |

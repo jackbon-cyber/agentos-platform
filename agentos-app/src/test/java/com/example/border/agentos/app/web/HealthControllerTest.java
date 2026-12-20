@@ -36,12 +36,19 @@ class HealthControllerTest {
   @MockBean
   private OntologyActionAdapter actionAdapter;
 
+  @MockBean
+  private com.example.border.agentos.app.security.oidc.IdpAuthenticator idpAuthenticator;
+
   @Test
   @DisplayName("GET /api/agentos/health 返回 200 与 UP")
   void healthReturnsUp() throws Exception {
+    org.mockito.Mockito.when(idpAuthenticator.describe()).thenReturn("OIDC");
+
     mockMvc.perform(get("/api/agentos/health"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("UP"))
-        .andExpect(jsonPath("$.component").value("agentos-app"));
+        .andExpect(jsonPath("$.component").value("agentos-app"))
+        // 为什么要断言模式：演示模式不校验凭据，必须对探测方可见。
+        .andExpect(jsonPath("$.idpMode").value("OIDC"));
   }
 }

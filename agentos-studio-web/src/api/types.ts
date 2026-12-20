@@ -145,4 +145,6 @@ export interface AuditEvent {
 export interface HealthStatus {
   status: string;
   component: string;
+  /** 当前认证模式说明；演示模式表示不校验 IdP 令牌。 */
+  idpMode?: string;
 }
