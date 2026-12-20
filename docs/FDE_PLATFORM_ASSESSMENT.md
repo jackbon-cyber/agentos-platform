@@ -24,7 +24,7 @@
 | Ontology：业务对象、关系、规则、函数、动作 | `ontology-platform` | `ontology/object-types`、`link-types`、`properties`、`functions`、`action-types`；`platform-runtime` 的 `graph/instance/query/temporal`；`platform-logic` 的 `metric/rule/state/synergy` | ✅ |
 | Ontology 作为 Context Engine 的数据来源 | `ontology-platform` + `agentos-platform` | `platform-context/pipeline`；`agentos-ontology-bridge` 的 `OntologyContextAdapter` → `ContextPipeline.build` | ✅ |
 | Agent Runtime：编排、上下文、模型、工具、策略、执行、审批、沙箱、可观测 | `agent-platform` | 核心包含 `assembly/audit/prompt/registry/knowledge/mcp/memory/message/mindstate/multiagent/permission/sandbox/skill/tracing`；`ApprovalService`、`ApprovalGate`、`PgApprovalStore` | ✅（模型网关待确认） |
-| Action：Function 与 Action 分离、前置条件、权限、策略、审批、执行、后置校验、审计 | `ontology-platform` + `agentos-platform` | `platform-action/rest`；`agentos` 的 `ActionValidationChain`（授权 → 前置 → 幂等）→ `ActionEngine.execute`；`V4__audit.sql` 审计落库 | 🟡（见 §5） |
+| Action：Function 与 Action 分离、前置条件、权限、策略、审批、执行、后置校验、审计 | `ontology-platform` + `agentos-platform` | `platform-action/rest`；`ActionEngine` 已含审批工作流（`approvals()` / `approveAndExecute`）与结果验证（`ResultVerifier`，失败返回 `VERIFICATION_FAILED`）；`agentos` 的 `ActionValidationChain`（授权 → 前置 → 幂等）→ `ActionEngine.execute`；`V4__audit.sql` 审计落库 | 🟡（回查规则默认未配置） |
 | FDE Workbench：八个工作区 | 两个 `studio-web` | 见 §3 | 🟡 |
 
 判断依据的要点：文章强调"Ontology 不只是知识图谱，而是可执行本体"，这与 `ontology-platform` 的事实一致：它同时带有 `functions`、`action-types`、`platform-logic/rule`，不是纯静态模型。
@@ -36,7 +36,7 @@
 | 1 | Ontology Studio | ✅ 元模型与版本化模型齐全 | ✅ `studio-web` 已有 `ObjectTypePanel`、`PropertyPanel`、`RelationPanel`、`RuleActionPanel`、`GraphView`、`InstancePanel`、`EventPanel`、`ValidationPanel` | ✅ |
 | 2 | Integration Hub | ✅ `platform-integration` 已有 `CsvImportConnector`、`JdbcConnector`、`MysqlConnector`、`PostgresqlConnector`、`RestConnector`、`OntologyConnector`，以及 `identity`、`mapping`、`profiling` | ❌ 无连接管理界面 | 🟡 |
 | 3 | Agent Studio | ✅ `agent-platform` 有 registry、prompt、skill、mcp、multiagent；`agentos` 有 A2A Agent Card | ❌ 无 Agent 构建/编排界面 | 🟡 |
-| 4 | Action Studio | 🟡 有 Action 定义与校验链，但审批策略、执行适配器、后置校验的设计面缺失 | 🟡 `ActionPage` 是调用/验证页，不是设计器 | 🟡 |
+| 4 | Action Studio | 🟡 有 Action 定义与校验链，审批工作流已具备（`ActionEngine.approvals()`），但回查规则默认未配置 | 🟡 `ActionPage` 是调用/验证页，不是设计器 | 🟡 |
 | 5 | Evaluation Lab | 🟡 有工程级测试（后端、前端、端到端），无业务用例评测与效果分析 | ❌ | 🟡 |
 | 6 | Governance Center | ✅ `platform-security` 的 `authz/audit/sso/tenant`；`agentos` 的审计检索 API | ❌ 无治理配置界面 | 🟡 |
 | 7 | Release Center | ❌ 无制品版本、环境发布、灰度、回滚 | ❌ | ❌ |
@@ -60,8 +60,8 @@
 |---|---|---|
 | 无 Release Center | 无法做环境隔离、灰度与回滚，制品变更无追溯 | 优先做：制品版本 + 环境发布 + 回滚，复用已有 `ArtifactRepository` |
 | FDE 工作台未统一 | 八个工作区分散在两个前端应用，交付体验断裂 | 新建统一工作台外壳，按工作区挂载已有页面 |
-| Model Gateway 未确认 | 文章要求多模型接入、路由、限流、成本管理 | 先确认 `agent-platform-adapter` 是否已覆盖，再决定是否补 |
-| 后置校验（Postcondition Verification）缺失 | 执行成功后未回读业务系统状态，"API 成功 ≠ 业务成功" | 在 `ActionEngine` 后增加可配置的校验步骤 |
+| Model Gateway 路由与成本管理 | `AiGatewayAdapter` 只按降级链编排提供方；全仓库无 Cost / Budget / Quota 实现 | 补模型成本与配额管理，路由继续复用降级链 |
+| 后置校验（Postcondition Verification） | 机制已存在但默认不生效：`ResultVerifier` 的默认 `presenceCheck` 为 `result -> true`，即不回查 | 为每个 Action 注入具体的回查规则，而不是新建机制 |
 | 跨系统事务/补偿 | 一次业务操作可能跨 MES、ERP、库存 | 已有幂等基础，需补 Saga/补偿编排 |
 | Control Plane / Data Plane 未分离 | 多租户与私有化部署的边界靠配置而非架构 | 部署层面拆分，先做配置下发与版本发布通道 |
 

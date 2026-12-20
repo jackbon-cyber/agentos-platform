@@ -1,9 +1,13 @@
 // d:\myproject\agentos-platform\agentos-studio-web\src\api\client.ts
 import type {
   ActionResponse,
+  ArtifactKind,
+  ArtifactVersion,
   ContextResponse,
   ErrorResponse,
   McpResponse,
+  ReleaseEnvironment,
+  ReleaseRecord,
 } from './types';
 
 /** 后端基地址；可通过 VITE 环境变量覆盖。 */
@@ -45,7 +49,10 @@ const ERROR_MESSAGES: Record<string, string> = {
   IDEMPOTENCY_CONFLICT: '该操作已执行过（幂等键重复）',
   RULE_VIOLATED: '业务规则拒绝该操作',
   UPSTREAM_FAILURE: '上游平台调用失败',
-  UNAUTHORIZED: '未登录或无权执行该操作',
+  RELEASE_VERSION_NOT_FOUND: '制品版本不存在',
+  RELEASE_VERSION_CONFLICT: '该版本已登记，版本内容不可覆盖',
+  RELEASE_CONFLICT: '发布冲突，请稍后重试',
+  RELEASE_NOTHING_TO_ROLLBACK: '没有可回滚的历史版本',
 };
 
 /** 桥接层调用错误。 */
@@ -69,16 +76,19 @@ export function toReadableMessage(code: string, fallback?: string): string {
   return ERROR_MESSAGES[code] ?? fallback ?? `未知错误（${code}）`;
 }
 
-async function postJson<T>(path: string, body: unknown): Promise<T> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+async function requestJson<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
   if (sessionToken) {
     headers[SESSION_HEADER] = sessionToken;
   }
 
   const response = await fetch(`${BASE_URL}${path}`, {
-    method: 'POST',
+    method,
     headers,
-    body: JSON.stringify(body),
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
 
   if (!response.ok) {
@@ -92,7 +102,19 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
     throw new BridgeApiError(code, toReadableMessage(code, payload?.message));
   }
 
+  // 204（从未发布）没有响应体，必须单独处理，否则 json() 会抛错。
+  if (response.status === 204) {
+    return undefined as T;
+  }
   return (await response.json()) as T;
+}
+
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  return requestJson<T>('POST', path, body);
+}
+
+async function getJson<T>(path: string): Promise<T> {
+  return requestJson<T>('GET', path);
 }
 
 /** 构建语义上下文。 */
@@ -159,4 +181,65 @@ export async function login(userId: string, idpToken: string): Promise<LoginResp
 export async function logout(token: string): Promise<void> {
   await postJson<void>('/api/agentos/auth/logout', { token });
   setSessionToken(undefined);
+}
+
+/** 登记制品版本。 */
+export function registerArtifactVersion(input: {
+  artifactId: string;
+  artifactKind: ArtifactKind;
+  version: string;
+  contentRef: string;
+  description?: string;
+}): Promise<ArtifactVersion> {
+  return postJson<ArtifactVersion>('/api/agentos/releases/versions', input);
+}
+
+/** 列出制品版本。 */
+export function listArtifactVersions(artifactId: string): Promise<ArtifactVersion[]> {
+  return getJson<ArtifactVersion[]>(
+    `/api/agentos/releases/versions?artifactId=${encodeURIComponent(artifactId)}`,
+  );
+}
+
+/** 发布版本到环境。 */
+export function releaseArtifact(input: {
+  artifactId: string;
+  version: string;
+  environment: ReleaseEnvironment;
+  canaryPercent?: number;
+}): Promise<ReleaseRecord> {
+  return postJson<ReleaseRecord>('/api/agentos/releases', input);
+}
+
+/** 查询某环境的生效版本；从未发布时返回 undefined。 */
+export function currentRelease(
+  artifactId: string,
+  environment: ReleaseEnvironment,
+): Promise<ReleaseRecord | undefined> {
+  return getJson<ReleaseRecord | undefined>(
+    `/api/agentos/releases/current?artifactId=${encodeURIComponent(artifactId)}` +
+      `&environment=${environment}`,
+  );
+}
+
+/** 查询发布历史（最新在前）。 */
+export function releaseHistory(
+  artifactId: string,
+  environment: ReleaseEnvironment,
+): Promise<ReleaseRecord[]> {
+  return getJson<ReleaseRecord[]>(
+    `/api/agentos/releases?artifactId=${encodeURIComponent(artifactId)}&environment=${environment}`,
+  );
+}
+
+/** 回滚到上一生效版本。 */
+export function rollbackRelease(
+  artifactId: string,
+  environment: ReleaseEnvironment,
+): Promise<ReleaseRecord> {
+  return postJson<ReleaseRecord>(
+    `/api/agentos/releases/rollback?artifactId=${encodeURIComponent(artifactId)}` +
+      `&environment=${environment}`,
+    {},
+  );
 }

@@ -43,3 +43,30 @@ export interface ActionResponse {
   status: string;
   result: Record<string, unknown>;
 }
+
+/** 制品类型，与后端 ArtifactKind 保持一致。 */
+export type ArtifactKind = 'ONTOLOGY' | 'AGENT' | 'ACTION' | 'POLICY';
+
+/** 发布环境，与后端 ReleaseEnvironment 保持一致。 */
+export type ReleaseEnvironment = 'DEV' | 'STAGING' | 'PRODUCTION';
+
+/** 制品版本。 */
+export interface ArtifactVersion {
+  artifactId: string;
+  artifactKind: ArtifactKind;
+  version: string;
+  contentRef: string;
+  description: string | null;
+  createdAt: string;
+}
+
+/** 发布记录。 */
+export interface ReleaseRecord {
+  artifactId: string;
+  version: string;
+  environment: ReleaseEnvironment;
+  canaryPercent: number;
+  operator: string;
+  rollback: boolean;
+  releasedAt: string;
+}

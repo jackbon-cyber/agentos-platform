@@ -37,7 +37,19 @@ public enum AgentOsErrorCode {
   RULE_VIOLATED(422, "业务规则拒绝该操作"),
 
   /** 上游内部错误。 */
-  UPSTREAM_FAILURE(502, "上游平台调用失败");
+  UPSTREAM_FAILURE(502, "上游平台调用失败"),
+
+  /** 制品版本不存在。 */
+  RELEASE_VERSION_NOT_FOUND(404, "制品版本不存在"),
+
+  /** 同一制品版本号重复登记。 */
+  RELEASE_VERSION_CONFLICT(409, "制品版本已存在，版本不可覆盖"),
+
+  /** 并发发布冲突。 */
+  RELEASE_CONFLICT(409, "发布冲突，请稍后重试"),
+
+  /** 没有可回滚的历史版本。 */
+  RELEASE_NOTHING_TO_ROLLBACK(409, "没有可回滚的历史版本");
 
   private final int httpStatus;
   private final String defaultMessage;

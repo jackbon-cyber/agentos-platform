@@ -33,6 +33,9 @@ public class SessionTenantFilter extends OncePerRequestFilter {
   /** 请求属性：已解析租户。 */
   public static final String TENANT_ATTRIBUTE = "agentos.resolvedTenant";
 
+  /** 请求属性：当前操作者（会话中的用户），供发布等高风险操作记录审计。 */
+  public static final String OPERATOR_ATTRIBUTE = "agentos.operator";
+
   /** 无需鉴权的路径前缀。 */
   private static final String[] PUBLIC_PATHS = {
     "/api/agentos/health", "/api/agentos/auth/login", "/api/agentos/auth/logout"
@@ -91,6 +94,7 @@ public class SessionTenantFilter extends OncePerRequestFilter {
       TenantId tenantId = tenantResolver.resolve(session, Instant.now());
       // 解析结果放入请求属性，供后续环节使用；请求体中的 tenantId 不再被采信。
       request.setAttribute(TENANT_ATTRIBUTE, tenantId.value());
+      request.setAttribute(OPERATOR_ATTRIBUTE, session.userId());
       tenantResolver.callInTenant(tenantId, () -> {
         try {
           chain.doFilter(request, response);

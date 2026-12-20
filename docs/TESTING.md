@@ -26,8 +26,12 @@ mvn verify
 | 模块 | 测试类 | 用例数 |
 |---|---|---|
 | agentos-spi | `AgentOsErrorCodeTest`、`BridgeRequestValidatorTest` | 28 |
+| agentos-release-center | `ReleaseServiceTest` | 11 |
 | agentos-ontology-bridge | `OntologyContextAdapterTest`、`OntologyMcpAdapterTest`、`ActionValidationChainTest`、`OntologyActionAdapterTest` | 16 |
-| agentos-app | `BridgeControllerTest`、`HealthControllerTest`、`JdbcIdempotencyStoreTest`、`TenantResolutionFilterTest`、`BridgeEndToEndTest`、`ActionPreconditionFailureTest` | 29 |
+| agentos-app | `BridgeControllerTest`、`HealthControllerTest`、`JdbcIdempotencyStoreTest`、`TenantResolutionFilterTest`、`BridgeEndToEndTest`、`ActionPreconditionFailureTest`、`JdbcReleaseRepositoryTest`、`ReleaseControllerTest` | 41 |
+
+> `JdbcReleaseRepositoryTest` 包含一个真实多线程用例：四个线程在同一 (制品, 环境) 上并发发布，
+> 断言锁内读到的历史长度两两不同。这是并发正确性的唯一可信证据，内存替身无法证明。
 
 ```
 
@@ -43,6 +47,7 @@ npm test
 | `api/client.test.ts` | 错误码本地化与兜底 |
 | `pages/ContextPage.test.tsx` | 成功渲染 / 失败只展示错误 |
 | `pages/ActionPage.test.tsx` | 成功状态 / 失败绝不展示成功标记 |
+| `pages/ReleasePage.test.tsx` | 无生效版本时明确说明 / 展示版本与灰度 / 无可回滚时按钮禁用 / 回滚调用 / 失败展示错误码 |
 
 ### 联调
 
@@ -56,6 +61,8 @@ npx playwright test
 |---|---|
 | `bridge-context.spec.ts` | 提交任务后展示阶段、对象表、证据链 |
 | `bridge-action-failure.spec.ts` | 重复幂等键时展示冲突且不展示成功 |
+| `audit-trail.spec.ts` | 未认证 401；已认证可读且端点只读 |
+| `release-center.spec.ts` | 未认证发布 401；发布 → 生效 → 回滚 → 恢复，并断言审计留痕 |
 
 `webServer` 会自动拉起后端与控制台；已运行的实例会被复用。
 

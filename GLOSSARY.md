@@ -26,6 +26,16 @@
 | 推理面 / 数据面 | Data Plane | 实际处理请求与数据的部分。 |
 | 规格驱动 | Spec-Driven | 先写规格（proposal / spec / design / tasks），再实现并验证的流程。 |
 | OpenSpec | — | 本项目使用的规格管理工具与目录约定。 |
+| 制品 | Artifact | 可发布的交付单元：本体模型、Agent 配置、Action 定义、Policy 等。 |
+| 发布 | Release | 把某个制品的一个版本推到某个环境的受控动作，必须可回滚、可审计。 |
+| 环境 | Environment | 发布目标（如 dev / staging / prod），同一环境同一制品同时只允许一个生效版本。 |
+| 灰度发布 | Canary Release | 先向部分流量或部分租户生效，再全量的发布方式。 |
+| 回滚 | Rollback | 把环境恢复到上一个已发布版本，本身也是一次受审计的操作。 |
+| 制品版本 | Artifact Version | 制品的一次不可变快照，已发布版本不得就地修改。 |
+| 后置校验 | Postcondition Verification | 执行后回查目标系统确认副作用真实存在，而不是只看 HTTP 200。 |
+| 回查规则 | Presence Check | 注入给 `ResultVerifier` 的谓词，定义“怎样算业务上真的成功”。 |
+| OIDC | OpenID Connect | 基于 OAuth2 的身份协议；本项目校验签名的 id_token 并从 claims 取租户与角色。 |
+| 声明 | Claim | id_token 中的身份信息键值对（如 `sub`、`tenant_id`、`roles`）。 |
 
 ## 命名约定
 

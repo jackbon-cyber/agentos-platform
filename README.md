@@ -26,6 +26,7 @@ AgentOS 的**控制面与编排面**：在 [`ontology-platform`](https://github.
 ```
 agentos-platform
 ├── agentos-spi                  跨平台契约：错误码、DTO、校验
+├── agentos-release-center       制品发布中心：版本、环境发布、灰度、回滚
 ├── agentos-ontology-bridge      本体能力适配：上下文、MCP、Action 校验链
 ├── agentos-agent-bridge         智能体能力适配
 ├── agentos-app                  REST 入口与装配
@@ -33,7 +34,7 @@ agentos-platform
 └── agentos-e2e                  前后端联调（Playwright）
 ```
 
-分层依赖只向内：`app → bridge → spi`；`bridge → 上游平台`。
+分层依赖只向内：`app → release-center → spi`；`app → bridge → spi`；`bridge → 上游平台`。
 
 ## 前置条件
 

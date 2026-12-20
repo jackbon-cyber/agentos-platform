@@ -14,6 +14,7 @@
 
   <modules>
     <module>agentos-spi</module>
+    <module>agentos-release-center</module>
     <module>agentos-ontology-bridge</module>
     <module>agentos-agent-bridge</module>
     <module>agentos-app</module>
@@ -95,6 +96,11 @@
       <dependency>
         <groupId>com.example.border</groupId>
         <artifactId>agentos-spi</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.example.border</groupId>
+        <artifactId>agentos-release-center</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

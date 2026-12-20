@@ -6,13 +6,21 @@ import { ActionPage } from './pages/ActionPage';
 import { ContextPage } from './pages/ContextPage';
 import { LoginPage } from './pages/LoginPage';
 import { McpPage } from './pages/McpPage';
+import { ReleasePage } from './pages/ReleasePage';
 
 const { Sider, Content, Header } = Layout;
 
+/**
+ * 工作台导航。
+ *
+ * 为什么集中成一张表：新增工作区只需加一行，
+ * 不需要改动外壳的渲染逻辑，也不会漏掉菜单与内容区的任何一侧。
+ */
 const PAGES = [
   { key: 'context', label: '语义上下文', render: () => <ContextPage /> },
   { key: 'mcp', label: 'MCP 工具', render: () => <McpPage /> },
   { key: 'action', label: 'Action 执行', render: () => <ActionPage /> },
+  { key: 'release', label: 'Release Center', render: () => <ReleasePage /> },
 ];
 
 /**
