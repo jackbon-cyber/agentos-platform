@@ -149,6 +149,7 @@ npx playwright test
 | 文档 | 内容 |
 |---|---|
 | [docs/POSITIONING.md](docs/POSITIONING.md) | 定位、三层分工、能否作为智能体底座 |
+| [docs/FDE_PLATFORM_ASSESSMENT.md](docs/FDE_PLATFORM_ASSESSMENT.md) | 对 Ontology + Runtime + Action + FDE 工作台架构的落地可行性评估 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构、分层与关键决策 |
 | [docs/MODULES.md](docs/MODULES.md) | 模块职责 |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | 控制台操作手册 |
