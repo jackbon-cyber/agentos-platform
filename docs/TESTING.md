@@ -28,7 +28,7 @@ mvn verify
 | agentos-spi | `AgentOsErrorCodeTest`、`BridgeRequestValidatorTest` | 28 |
 | agentos-release-center | `ReleaseServiceTest` | 11 |
 | agentos-ontology-bridge | `OntologyContextAdapterTest`、`OntologyMcpAdapterTest`、`ActionValidationChainTest`、`OntologyActionAdapterTest` | 16 |
-| agentos-app | `BridgeControllerTest`、`HealthControllerTest`、`JdbcIdempotencyStoreTest`、`TenantResolutionFilterTest`、`BridgeEndToEndTest`、`ActionPreconditionFailureTest`、`JdbcReleaseRepositoryTest`、`ReleaseControllerTest`、`JdbcPostconditionStoreTest`、`ActionGovernanceControllerTest`、`AuthControllerTest`、`OidcTokenVerifierTest`、`ClaimMapperTest`、`IdpAuthenticatorTest`、`OidcEndToEndTest` | 135 |
+| agentos-app | `BridgeControllerTest`、`HealthControllerTest`、`JdbcIdempotencyStoreTest`、`TenantResolutionFilterTest`、`BridgeEndToEndTest`、`ActionPreconditionFailureTest`、`JdbcReleaseRepositoryTest`、`ReleaseControllerTest`、`JdbcPostconditionStoreTest`、`ActionGovernanceControllerTest`、`AuthControllerTest`、`OidcTokenVerifierTest`、`ClaimMapperTest`、`IdpAuthenticatorTest`、`OidcEndToEndTest`、`MigrationsInSyncTest` | 136 |
 
 > `JdbcReleaseRepositoryTest` 包含一个真实多线程用例：四个线程在同一 (制品, 环境) 上并发发布，
 > 断言锁内读到的历史长度两两不同。这是并发正确性的唯一可信证据，内存替身无法证明。
@@ -44,6 +44,9 @@ mvn verify
 cd agentos-studio-web
 npm test
 ```
+
+> 包含 antd Select 交互的用例在当前机器上需要约 10 秒，因此 `vite.config.ts` 将
+> `testTimeout` / `hookTimeout` 设为 30 秒。断言未放宽，只是消除慢机器上的误报。
 
 | 测试文件 | 覆盖 |
 |---|---|
@@ -91,6 +94,8 @@ npx playwright test
 - `BridgeEndToEndTest` 依赖本机 PostgreSQL，未做容器自动拉起；CI 需先提供数据库。
 - 联调用例与后端集成测试都需要数据库与后端进程在运行：数据库未启动时登录会返回 401，
   表现为「登录失败」而不是连接错误，排查时先确认数据库端口可达。
+  **若容器状态显示 `Up` 但宿主机端口不通**，检查 `docker inspect <容器> --format '{{json .NetworkSettings.Ports}}'`：
+  端口映射可能为空（常见于端口被占用时的异常启动），此时需重建容器，而不是重启。
 - 会话存储默认使用 PostgreSQL（`agentos.session`），多实例部署时共享会话与登出状态；内存实现（`agentos.session.store=memory`）仅用于单元测试。见 `docs/adr/0004-shared-session-store-postgres.md`。
 
 ## 完成标准
