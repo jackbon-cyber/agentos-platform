@@ -50,8 +50,10 @@ spec:
             - containerPort: 5432
               name: postgres
           env:
+            # 与应用 ConfigMap 中的 AGENTOS_DB_USER 保持一致：
+            # 不一致时应用能连上库却因角色不存在而全部失败。
             - name: POSTGRES_USER
-              value: postgres
+              value: agentos_app
             - name: POSTGRES_DB
               value: agentos
             - name: POSTGRES_PASSWORD

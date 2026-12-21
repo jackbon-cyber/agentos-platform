@@ -63,6 +63,10 @@ spec:
         - podSelector:
             matchLabels:
               app: agentos-app
+        # 迁移 Job 也需要连库：注释声称放行，策略里必须真的有这条。
+        - podSelector:
+            matchLabels:
+              app: agentos-migrate
       ports:
         - protocol: TCP
           port: 5432

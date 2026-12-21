@@ -17,6 +17,10 @@ spec:
   backoffLimit: 1
   ttlSecondsAfterFinished: 3600
   template:
+    metadata:
+      # 与 agentos-postgres-ingress 中的 podSelector 对应，否则迁移会被默认拒绝策略拦住。
+      labels:
+        app: agentos-migrate
     spec:
       restartPolicy: Never
       containers:

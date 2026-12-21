@@ -78,6 +78,32 @@ Check "配置优雅停机宽限期" ($text -match "terminationGracePeriodSeconds
 # 9. 镜像不可用 latest：不可复现的部署无法回滚到确定版本。
 Check "未使用 latest 标签" ($text -notmatch "image: .*:latest")
 
+# 10. 数据库账号在「应用配置」与「数据库初始化」之间必须一致。
+#     真实集群验证时踩到过：应用连 agentos_app，而 PostgreSQL 只创建了 postgres，
+#     结果应用能连上库却因角色不存在而全部失败。这是纯静态可查的不一致。
+$dbUserInConfig = [regex]::Match($text, "AGENTOS_DB_USER\s*:\s*(\S+)").Groups[1].Value
+$dbUserInPostgres = [regex]::Match($text, "name:\s*POSTGRES_USER\s*\r?\n\s*value:\s*(\S+)").Groups[1].Value
+Check "数据库账号前后一致" `
+  (-not $dbUserInConfig -or -not $dbUserInPostgres -or $dbUserInConfig -eq $dbUserInPostgres) `
+  "config=$dbUserInConfig postgres=$dbUserInPostgres"
+
+# 11. 迁移 Job 的 Pod 必须能被数据库的网络策略放行。
+#     真实集群验证时踩到过：默认拒绝入站 + 数据库只放行 agentos-app，
+#     迁移 Job 被静默阻断（超时而非报错），部署卡在第一步。
+$migrateYaml = Get-Content "deploy/k8s/base/migrate-job.yaml" -Raw
+$migrateLabel = [regex]::Match($migrateYaml, "(?s)template:.{0,200}?labels:\s*\r?\n\s*app:\s*(\S+)").Groups[1].Value
+Check "迁移 Job 带可放行的 Pod 标签" ($migrateLabel -ne "" -and $text -match "app: $migrateLabel") `
+  "migrate label='$migrateLabel'"
+
+# 12. 控制台以非 root + 只读根文件系统运行时，nginx 的可写目录必须显式挂载。
+#     真实集群验证时踩到过：/var/cache/nginx、/etc/nginx/conf.d 不可写导致 CrashLoopBackOff。
+foreach ($path in @("/var/cache/nginx", "/etc/nginx/conf.d", "/var/run")) {
+  Check "控制台挂载可写目录 $path" ($text -match [regex]::Escape("mountPath: $path"))
+}
+
+# 13. 非 root 进程写 emptyDir 需要 fsGroup，否则卷属主是 root。
+Check "控制台配置 fsGroup" ($text -match "fsGroup: 101")
+
 if ($failures -gt 0) {
   Write-Output "结果：$failures 项未通过"
   exit 1

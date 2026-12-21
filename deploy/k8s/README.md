@@ -86,3 +86,57 @@ curl https://<host>/api/agentos/health
 - PostgreSQL 为单副本 StatefulSet，没有备份 Job；生产应使用托管数据库或补齐备份。
 - 控制台镜像需要联网执行 `npm ci`；离线环境需先构建并推送镜像。
 - 没有配置 HPA：副本数按容量评估手工调整。
+
+## 在 Docker Desktop 的 Kubernetes 上验证（最小安装）
+
+本地单节点集群足以验证清单的真实行为（探针、网络策略、迁移顺序、卷挂载）。
+本节记录的是**实际跑通过**的步骤，以及只有真集群才会暴露的问题。
+
+### 启用
+
+Docker Desktop → Settings → Kubernetes → 勾选 **Enable Kubernetes** → Apply & Restart。
+不需要 Dashboard 等附加组件。若启用后 `docker desktop kubernetes status` 一直停在
+`stopped`，先 `docker desktop restart`，仍不行再 `docker desktop kubernetes reset-cluster`。
+
+> 镜像拉取失败时（常见于镜像加速器不可用），可用
+> `docker pull docker.io/kindest/node:<版本>` 显式走官方源，再重启 Docker Desktop。
+
+### 把本地镜像送进集群
+
+kind 模式下节点有自己的 containerd，**宿主机 `docker build` 出的镜像不会自动可见**，
+`imagePullPolicy: IfNotPresent` 会退化成去 registry 拉取而失败。必须显式导入：
+
+```powershell
+docker save -o agentos-images.tar agentos-app:dev agentos-web:dev
+docker cp agentos-images.tar desktop-control-plane:/agentos-images.tar
+docker exec desktop-control-plane ctr -n k8s.io images import /agentos-images.tar
+```
+
+导入后把工作负载的 `imagePullPolicy` 设为 `Never`（或改用 `kind load docker-image`）。
+
+### 部署与验证
+
+```powershell
+kubectl apply -k deploy/k8s/overlays/dev
+kubectl -n agentos create secret generic agentos-secrets `
+  --from-literal=AGENTOS_DB_PASSWORD=agentos `
+  --from-literal=AGENTOS_SESSION_SECRET=dev-session-secret
+kubectl -n agentos wait --for=condition=ready pod/agentos-postgres-0 --timeout=180s
+kubectl -n agentos apply -f deploy/k8s/base/migrate-job.yaml
+kubectl -n agentos wait --for=condition=complete job/agentos-migrate --timeout=180s
+kubectl -n agentos rollout status deploy/agentos-app deploy/agentos-web
+
+# 端到端（演示模式下账号固定为 demo-user）
+kubectl -n agentos port-forward svc/agentos-web 18080:80
+```
+
+### 只有真集群才会暴露的问题（已修复并被校验脚本覆盖）
+
+| 现象 | 根因 | 修复 |
+|---|---|---|
+| 迁移 Job 连库超时（不是报错） | 默认拒绝入站，数据库只放行 `agentos-app` | 给迁移 Pod 打 `app: agentos-migrate` 标签并在策略中放行 |
+| 应用能连库但全部接口失败 | PostgreSQL 初始化用户是 `postgres`，应用配置是 `agentos_app` | 统一 `POSTGRES_USER` 与 `AGENTOS_DB_USER` |
+| 控制台 CrashLoopBackOff | 非 root + 只读根文件系统下 `/var/cache/nginx`、`/etc/nginx/conf.d` 不可写 | 挂载 emptyDir 并设置 `fsGroup` |
+| 控制台探针一直失败 | nginx 监听 80，探针与 Service 指向 8080 | 由挂载可写的 `conf.d` 让模板渲染出 8080 配置 |
+
+这些检查已加入 `scripts/validate-k8s.ps1`，静态阶段即可发现。
