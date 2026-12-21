@@ -79,6 +79,10 @@ curl https://<host>/api/agentos/health
 - 集群已安装 cert-manager（或替换 TLS 注解）。
 - CNI 支持 NetworkPolicy。**不支持时这些策略会被静默忽略**，
   请用 `kubectl -n agentos get networkpolicy` 与应用侧连通性测试确认。
+  已在 Docker Desktop 集群实测：带 `app=agentos-migrate` 标签的 Pod 可 `pg_isready` 连库，
+  不带放行标签的 Pod 返回 `no response`。
+- Ingress 路由与 TLS 签发尚未在真实集群验证：Docker Desktop 最小集群没有安装
+  ingress-nginx 与 cert-manager；如需验证，先安装两者或使用已有集群。
 - 存在默认 StorageClass，或为 `volumeClaimTemplates` 指定 `storageClassName`。
 
 ## 已知边界

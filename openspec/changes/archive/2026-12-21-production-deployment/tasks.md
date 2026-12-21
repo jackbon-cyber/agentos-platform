@@ -52,8 +52,8 @@ T3 ─► T6
 
 ## 7. 遗留（需要真实集群）
 
-- [ ] 7.1 在真实集群上验证 Ingress 路由与 TLS 签发
-- [ ] 7.2 确认集群 CNI 实际执行 NetworkPolicy
+- [ ] 7.1 在真实集群上验证 Ingress 路由与 TLS 签发（Docker Desktop 最小集群未安装 ingress-nginx 与 cert-manager，前置条件不具备）
+- [x] 7.2 确认集群 CNI 实际执行 NetworkPolicy（2026-12-21：在 Docker Desktop 集群用 `pg_isready` 探针验证；带 `app=agentos-migrate` 标签可连库，不带放行标签 `no response`）
 - [ ] 7.3 数据库备份与恢复演练
 - [ ] 7.4 HPA 与容量压测
 - [ ] 7.5 控制台镜像的离线构建（无网络时 `npm ci` 依赖预置缓存）
