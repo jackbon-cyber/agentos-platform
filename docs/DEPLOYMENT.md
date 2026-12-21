@@ -105,7 +105,15 @@ docker build -f deploy/docker/Dockerfile.web    -t agentos-web:0.1.0 .
 
 ```powershell
 .\scripts\validate-k8s.ps1
+
+# 试点 overlay 同样可校验
+.\scripts\validate-k8s.ps1 -Overlay deploy/k8s/overlays/dev
 ```
+
+已在 Docker Desktop 的单节点 Kubernetes 上完成真实验证（详见部署 README 的
+「在 Docker Desktop 的 Kubernetes 上验证」一节）：迁移 Job、数据库、后端与
+控制台全部就绪，并通过了登录、鉴权拒绝、登出失效与发布/回滚的端到端请求。
+该验证发现并修复了 4 个只有真集群才会暴露的清单缺陷，对应检查已加入校验脚本。
 
 ## 发布检查清单
 
