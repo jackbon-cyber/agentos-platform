@@ -81,8 +81,9 @@ curl https://<host>/api/agentos/health
   请用 `kubectl -n agentos get networkpolicy` 与应用侧连通性测试确认。
   已在 Docker Desktop 集群实测：带 `app=agentos-migrate` 标签的 Pod 可 `pg_isready` 连库，
   不带放行标签的 Pod 返回 `no response`。
-- Ingress 路由与 TLS 签发尚未在真实集群验证：Docker Desktop 最小集群没有安装
-  ingress-nginx 与 cert-manager；如需验证，先安装两者或使用已有集群。
+- Ingress 路由与 TLS 签发尚未全部验证：曾用 ingress-nginx v1.12.1 在 Docker Desktop
+  集群完成 HTTP 路由烟测（正确 Host 返回 308 重定向，说明规则命中），但 TLS 签发需要
+  cert-manager 与真实域名；HTTPS 路径涉及修改 Ingress/创建 Secret，需另行授权或在目标集群验证。
 - 存在默认 StorageClass，或为 `volumeClaimTemplates` 指定 `storageClassName`。
 
 ## 已知边界

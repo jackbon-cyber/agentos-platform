@@ -52,8 +52,13 @@ T3 ─► T6
 
 ## 7. 遗留（需要真实集群）
 
-- [ ] 7.1 在真实集群上验证 Ingress 路由与 TLS 签发（Docker Desktop 最小集群未安装 ingress-nginx 与 cert-manager，前置条件不具备）
+- [ ] 7.1 在真实集群上验证 TLS 签发（当前无 cert-manager/真实域名；HTTP 路由已烟测通过：
+      ingress-nginx v1.12.1 已安装，Ingress 分配到地址，带 `Host: agentos.example.com`
+      的 HTTP 请求返回 nginx 的 308 永久重定向，证明规则命中。HTTPS 路径未做，因为
+      修改 Ingress/创建 TLS Secret 需要额外授权。）
 - [x] 7.2 确认集群 CNI 实际执行 NetworkPolicy（2026-12-21：在 Docker Desktop 集群用 `pg_isready` 探针验证；带 `app=agentos-migrate` 标签可连库，不带放行标签 `no response`）
-- [ ] 7.3 数据库备份与恢复演练
+- [x] 7.3 数据库备份与恢复演练（2026-12-22：`pg_dump -Fc -n agentos` 备份 32,907 字节；
+      恢复到 `agentos_restore_test` 后 10 张表齐全，artifact_version=2、release_record=3、
+      business_state=0、audit_event=3 与原库完全一致；临时库已清理。）
 - [ ] 7.4 HPA 与容量压测
 - [ ] 7.5 控制台镜像的离线构建（无网络时 `npm ci` 依赖预置缓存）
