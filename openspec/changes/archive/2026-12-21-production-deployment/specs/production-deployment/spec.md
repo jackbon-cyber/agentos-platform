@@ -86,6 +86,12 @@ SHALL 使用 `maxUnavailable: 0` 的滚动策略与优雅停机宽限期。
 - **WHEN** 非后端 Pod 尝试连接数据库端口
 - **THEN** 网络策略 MUST 阻止
 
+#### Scenario: 迁移 Job 直连数据库
+
+- **WHEN** 带 `app: agentos-migrate` 标签的迁移 Pod 连接数据库端口
+- **THEN** 网络策略 MUST 放行
+- **AND** 连接 MUST 成功（可由 `pg_isready` 等工具验证）
+
 #### Scenario: CNI 不支持策略
 
 - **WHEN** 集群 CNI 不支持 NetworkPolicy
