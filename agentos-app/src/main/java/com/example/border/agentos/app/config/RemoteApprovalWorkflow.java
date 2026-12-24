@@ -12,9 +12,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 远程审批工作流：把审批单状态托管到 data-agent 的补丁审批账本。
@@ -26,6 +29,11 @@ import java.util.Map;
  * <p>为什么审批动作走显式 HTTP 协议而不是跨仓 Maven 依赖：
  * 两个服务独立发版，HTTP 契约是唯一稳定的跨仓边界；远端不可用必须抛异常，
  * 绝不把「审批服务挂了」误判成「审批未通过」。
+ *
+ * <p>为什么以远端账本为权威并在本地缺单时重建：本地 tickets 只是缓存，
+ * 进程重启后缓存为空但远端记录仍在。若只信缓存，{@code isApproved} 会抛
+ * 「审批单不存在」且待审列表丢失跨重启的单。故每次查询前先同步远端状态；
+ * 同步失败（远端不可用）直接抛错，保持 fail-closed。
  */
 public final class RemoteApprovalWorkflow extends ApprovalWorkflow {
 
@@ -53,6 +61,15 @@ public final class RemoteApprovalWorkflow extends ApprovalWorkflow {
   /** 默认失败类别。 */
   private static final String DEFAULT_CATEGORY = "gate";
 
+  /** 远端账本状态：已批准。 */
+  private static final String STATUS_APPROVED = "APPROVED";
+
+  /** 远端账本状态：已拒绝。 */
+  private static final String STATUS_REJECTED = "REJECTED";
+
+  /** 远端账本状态：已撤销。 */
+  private static final String STATUS_REVOKED = "REVOKED";
+
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
   private final URI baseUri;
@@ -62,6 +79,13 @@ public final class RemoteApprovalWorkflow extends ApprovalWorkflow {
   private final Duration timeout;
   private final HttpClient httpClient;
   private final Map<String, ApprovalTicket> tickets = new LinkedHashMap<>();
+  /**
+   * 已拒绝/已撤销的审批单 id。
+   *
+   * <p>为什么单独标记：{@code ApprovalTicket.approved=false} 同时表示「待审」
+   * 与「已拒绝」，不区分则拒绝后的单会重新出现在待审列表里，造成重复审批。
+   */
+  private final Set<String> rejectedIds = new LinkedHashSet<>();
 
   /**
    * 构造远程审批工作流。
@@ -88,7 +112,9 @@ public final class RemoteApprovalWorkflow extends ApprovalWorkflow {
   /**
    * 为动作创建待审审批单，并同步提交到远端账本。
    *
-   * <p>远端提交使用动作标识作为幂等键的一部分，重复创建不会产生重复待审单。
+   * <p>远端提交使用动作标识作为幂等键的一部分，重复创建不会产生重复待审单；
+   * 若该动作此前已被批准，远端返回的既有记录状态会直接反映到本地单上，
+   * 不会把已批准单降级为待审。
    *
    * @param actionId 动作标识
    * @return 审批单 id
@@ -109,7 +135,14 @@ public final class RemoteApprovalWorkflow extends ApprovalWorkflow {
     if (key.isEmpty()) {
       throw new IllegalStateException("远端审批账本未返回幂等键");
     }
-    tickets.put(ticketId, new ApprovalTicket(ticketId, actionId, null, false, null));
+    String status = response.path("status").asText("");
+    boolean approved = STATUS_APPROVED.equals(status);
+    tickets.put(ticketId, new ApprovalTicket(ticketId, actionId, null, approved, null));
+    if (STATUS_REJECTED.equals(status) || STATUS_REVOKED.equals(status)) {
+      rejectedIds.add(ticketId);
+    } else {
+      rejectedIds.remove(ticketId);
+    }
     return ticketId;
   }
 
@@ -122,10 +155,14 @@ public final class RemoteApprovalWorkflow extends ApprovalWorkflow {
    */
   @Override
   public void approve(String id, String approver) {
-    ApprovalTicket current = require(id);
+    if (approver == null || approver.isBlank()) {
+      throw new IllegalArgumentException("审批人不能为空");
+    }
+    ApprovalTicket current = requireSynced(id);
     Map<String, Object> body = decisionBody(current, ACTION_APPROVE, approver, "");
     exchange("/api/platform/approvals/decision", ACTION_APPROVE, body);
     tickets.put(id, new ApprovalTicket(id, current.actionId(), approver, true, current.reason()));
+    rejectedIds.remove(id);
   }
 
   /**
@@ -138,43 +175,115 @@ public final class RemoteApprovalWorkflow extends ApprovalWorkflow {
    */
   @Override
   public void reject(String id, String approver, String reason) {
-    ApprovalTicket current = require(id);
+    if (reason == null || reason.isBlank()) {
+      throw new IllegalArgumentException("拒绝理由不能为空");
+    }
+    ApprovalTicket current = requireSynced(id);
     Map<String, Object> body = decisionBody(current, ACTION_REJECT, approver, reason);
     exchange("/api/platform/approvals/decision", ACTION_REJECT, body);
     tickets.put(id, new ApprovalTicket(id, current.actionId(), approver, false, reason));
+    rejectedIds.add(id);
   }
 
   /**
-   * 查询审批单是否已通过；当远端账本已批准时以远端为准。
+   * 查询审批单是否已通过；以远端账本状态为准，本地缺单时先从远端重建。
    *
-   * <p>为什么必须先查远端：进程重启会丢失本地 tickets 缓存，
-   * 但远端账本的批准记录仍在；只信内存会把已批准动作重新拖回等待审批。
+   * @param id 审批单 id
+   * @return 已批准返回 {@code true}
+   * @throws IllegalArgumentException 远端与本地均查不到该单
+   * @throws IllegalStateException 远端不可用（fail-closed，不误判为未通过）
    */
   @Override
   public boolean isApproved(String id) {
-    ApprovalTicket current = require(id);
-    JsonNode records = exchange("/api/platform/approvals", "GET", Map.of());
-    String expectedKey = expectedKey(current.actionId());
-    for (JsonNode record : records.path("records")) {
-      if (expectedKey.equals(record.path("key").asText())
-          && "APPROVED".equals(record.path("status").asText())) {
-        return true;
-      }
-    }
-    return current.approved();
+    return requireSynced(id).approved();
   }
 
+  /**
+   * 查询审批单详情：先同步远端再返回，本地缺单时从远端账本重建。
+   *
+   * @param id 审批单 id
+   * @return 审批单
+   */
+  @Override
+  public ApprovalTicket ticket(String id) {
+    return requireSynced(id);
+  }
+
+  /** 待审批单数量（先同步远端账本，含跨重启的待审单）。 */
   @Override
   public int pendingCount() {
-    return (int) tickets.values().stream().filter(ticket -> !ticket.approved()).count();
+    return pending().size();
   }
 
+  /**
+   * 待审批单 id 列表：先同步远端账本，故包含本进程未创建、重启前创建的待审单；
+   * 已拒绝/已撤销的单不在列表内。
+   */
   @Override
   public List<String> pending() {
-    return tickets.values().stream()
-        .filter(ticket -> !ticket.approved())
-        .map(ApprovalTicket::id)
-        .toList();
+    syncRemote();
+    List<String> result = new ArrayList<>();
+    for (ApprovalTicket ticket : tickets.values()) {
+      if (!ticket.approved() && !rejectedIds.contains(ticket.id())) {
+        result.add(ticket.id());
+      }
+    }
+    return result;
+  }
+
+  /** 待审批单详情列表（供治理端点展示，语义与 {@link #pending()} 一致）。 */
+  @Override
+  public List<ApprovalTicket> pendingTickets() {
+    syncRemote();
+    List<ApprovalTicket> result = new ArrayList<>();
+    for (ApprovalTicket ticket : tickets.values()) {
+      if (!ticket.approved() && !rejectedIds.contains(ticket.id())) {
+        result.add(ticket);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * 从远端账本拉取本类别的记录并重建本地 tickets。
+   *
+   * <p>幂等键结构为 {@code tenant:outcomeId:category}；只认领本租户、本类别的
+   * 记录，避免把同一账本里其他类别（如反馈回流的 metric 补丁）误认成本地审批单。
+   * 远端不可用时 {@link #exchange} 抛 {@link IllegalStateException}，本方法不吞异常。
+   */
+  private synchronized void syncRemote() {
+    JsonNode records = exchange("/api/platform/approvals", "GET", Map.of());
+    for (JsonNode record : records.path("records")) {
+      String key = record.path("key").asText("");
+      String actionId = actionIdOf(key);
+      if (actionId == null) {
+        continue;
+      }
+      String status = record.path("status").asText("");
+      String ticketId = TICKET_PREFIX + actionId;
+      String reviewer = record.path("reviewer").asText("");
+      String reason = record.path("reason").asText("");
+      boolean approved = STATUS_APPROVED.equals(status);
+      tickets.put(ticketId, new ApprovalTicket(
+          ticketId, actionId, reviewer.isEmpty() ? null : reviewer, approved,
+          reason.isEmpty() ? null : reason));
+      if (STATUS_REJECTED.equals(status) || STATUS_REVOKED.equals(status)) {
+        rejectedIds.add(ticketId);
+      } else {
+        rejectedIds.remove(ticketId);
+      }
+    }
+  }
+
+  /** 从幂等键解析动作标识；不属于本租户/类别的记录返回 {@code null}。 */
+  private String actionIdOf(String key) {
+    String prefix = tenant + ":";
+    String suffix = ":" + category;
+    if (!key.startsWith(prefix) || !key.endsWith(suffix)
+        || key.length() <= prefix.length() + suffix.length()) {
+      return null;
+    }
+    return key.substring(prefix.length(), key.length() - suffix.length());
   }
 
   private Map<String, Object> decisionBody(
@@ -196,12 +305,17 @@ public final class RemoteApprovalWorkflow extends ApprovalWorkflow {
     return tenant + ":" + actionId + ":" + category;
   }
 
-  private ApprovalTicket require(String id) {
-    ApprovalTicket ticket = tickets.get(id);
-    if (ticket == null) {
+  private ApprovalTicket requireSynced(String id) {
+    ApprovalTicket cached = tickets.get(id);
+    if (cached == null) {
+      // 本地缺单常见于进程重启：先从远端账本重建再判定，而不是直接抛不存在。
+      syncRemote();
+      cached = tickets.get(id);
+    }
+    if (cached == null) {
       throw new IllegalArgumentException("审批单不存在: " + id);
     }
-    return ticket;
+    return cached;
   }
 
   private JsonNode exchange(String path, String action, Map<String, Object> body) {

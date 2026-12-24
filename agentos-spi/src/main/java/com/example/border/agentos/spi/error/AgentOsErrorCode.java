@@ -52,7 +52,13 @@ public enum AgentOsErrorCode {
   RELEASE_NOTHING_TO_ROLLBACK(409, "没有可回滚的历史版本"),
 
   /** 动作已执行，但回查业务状态未通过校验。 */
-  POSTCONDITION_UNVERIFIED(422, "动作已执行，但业务状态回查未通过");
+  POSTCONDITION_UNVERIFIED(422, "动作已执行，但业务状态回查未通过"),
+
+  /** 审批单不存在（含已在远端账本中查不到）。 */
+  APPROVAL_NOT_FOUND(404, "审批单不存在"),
+
+  /** 审批尚未通过，外部系统不得被调用。 */
+  APPROVAL_NOT_APPROVED(409, "审批尚未通过");
 
   private final int httpStatus;
   private final String defaultMessage;

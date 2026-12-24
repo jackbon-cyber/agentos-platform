@@ -17,6 +17,11 @@ import com.example.border.agentos.spi.error.AgentOsErrorCode;
 import com.example.border.agentos.spi.error.BridgeException;
 import com.example.border.agentos.spi.postcondition.PostconditionRule;
 import com.example.border.platform.action.ActionEngine;
+import com.example.border.platform.action.ApprovalTicket;
+import com.example.border.platform.action.ApprovalWorkflow;
+import com.example.border.platform.action.InMemoryActionAudit;
+import com.example.border.platform.action.ResultVerifier;
+import com.example.border.platform.action.RiskAssessor;
 import com.example.border.platform.action.ActionOutcome;
 import com.example.border.platform.action.ActionRequest;
 import com.example.border.platform.action.ActionStatus;
@@ -189,6 +194,94 @@ class OntologyActionAdapterTest {
             BridgeActionResponse.RESULT_VERDICT,
             com.example.border.agentos.spi.postcondition.PostconditionVerdict.VERIFIED.name())
         .containsEntry(BridgeActionResponse.RESULT_ACTUAL, "VIP");
+  }
+
+  @Test
+  @DisplayName("高风险首次执行：返回 PENDING_APPROVAL 且 result 含 approval_id，执行器未被调用")
+  void highRiskReturnsPendingWithApprovalId() {
+    java.util.concurrent.atomic.AtomicInteger executions = new java.util.concurrent.atomic.AtomicInteger();
+    ApprovalWorkflow approvals = new ApprovalWorkflow();
+    ActionEngine engine = new ActionEngine(
+        (req, ctx) -> { executions.incrementAndGet(); return new com.example.border.platform.action.ActionResult(Map.of("updated", true)); },
+        new RiskAssessor(), approvals, new ResultVerifier(), new InMemoryActionAudit());
+    BridgeActionRequest req = new BridgeActionRequest("t-1", "high_risk", "key-h1", Map.of());
+
+    BridgeActionResponse response = adapter(engine, true, true).execute(req);
+
+    assertThat(response.status()).isEqualTo("PENDING_APPROVAL");
+    assertThat(response.result()).containsKey(BridgeActionResponse.RESULT_APPROVAL_ID);
+    assertThat(executions.get()).isZero();
+  }
+
+  @Test
+  @DisplayName("批准并执行：先批准再执行，返回 EXECUTED")
+  void executeApprovedApprovesThenExecutes() {
+    java.util.concurrent.atomic.AtomicInteger executions = new java.util.concurrent.atomic.AtomicInteger();
+    ApprovalWorkflow approvals = new ApprovalWorkflow();
+    ActionEngine engine = new ActionEngine(
+        (req, ctx) -> { executions.incrementAndGet(); return new com.example.border.platform.action.ActionResult(Map.of("updated", true)); },
+        new RiskAssessor(), approvals, new ResultVerifier(), new InMemoryActionAudit());
+    OntologyActionAdapter a = adapter(engine, true, true);
+    BridgeActionRequest first = new BridgeActionRequest("t-1", "high_risk", "key-h2", Map.of());
+    String approvalId = String.valueOf(a.execute(first).result().get(BridgeActionResponse.RESULT_APPROVAL_ID));
+
+    BridgeActionRequest approved = new BridgeActionRequest("t-1", "high_risk", "key-h2-approved", Map.of());
+    BridgeActionResponse response = a.executeApproved(approved, approvalId, "alice");
+
+    assertThat(response.status()).isEqualTo(BridgeActionResponse.STATUS_EXECUTED);
+    assertThat(executions.get()).isEqualTo(1);
+    assertThat(approvals.isApproved(approvalId)).isTrue();
+  }
+
+  @Test
+  @DisplayName("未批准且无审批人：抛 APPROVAL_NOT_APPROVED，执行器未被调用")
+  void executeApprovedWithoutApprovalIsRejected() {
+    java.util.concurrent.atomic.AtomicInteger executions = new java.util.concurrent.atomic.AtomicInteger();
+    ApprovalWorkflow approvals = new ApprovalWorkflow();
+    ActionEngine engine = new ActionEngine(
+        (req, ctx) -> { executions.incrementAndGet(); return new com.example.border.platform.action.ActionResult(Map.of()); },
+        new RiskAssessor(), approvals, new ResultVerifier(), new InMemoryActionAudit());
+    OntologyActionAdapter a = adapter(engine, true, true);
+    String approvalId = approvals.create("high_risk");
+
+    assertThatThrownBy(() -> a.executeApproved(request(), approvalId, ""))
+        .isInstanceOf(BridgeException.class)
+        .extracting(e -> ((BridgeException) e).errorCode())
+        .isEqualTo(AgentOsErrorCode.APPROVAL_NOT_APPROVED);
+    assertThat(executions.get()).isZero();
+  }
+
+  @Test
+  @DisplayName("审批单不存在：抛 APPROVAL_NOT_FOUND")
+  void executeApprovedUnknownTicket() {
+    ApprovalWorkflow approvals = new ApprovalWorkflow();
+    ActionEngine engine = new ActionEngine(
+        (req, ctx) -> new com.example.border.platform.action.ActionResult(Map.of()),
+        new RiskAssessor(), approvals, new ResultVerifier(), new InMemoryActionAudit());
+    OntologyActionAdapter a = adapter(engine, true, true);
+    assertThatThrownBy(() -> a.executeApproved(request(), "missing-1", "alice"))
+        .isInstanceOf(BridgeException.class)
+        .extracting(e -> ((BridgeException) e).errorCode())
+        .isEqualTo(AgentOsErrorCode.APPROVAL_NOT_FOUND);
+  }
+
+  @Test
+  @DisplayName("拒绝待审单：待审列表移除该单，执行器未被调用")
+  void rejectApprovalRemovesFromPending() {
+    java.util.concurrent.atomic.AtomicInteger executions = new java.util.concurrent.atomic.AtomicInteger();
+    ApprovalWorkflow approvals = new ApprovalWorkflow();
+    ActionEngine engine = new ActionEngine(
+        (req, ctx) -> { executions.incrementAndGet(); return new com.example.border.platform.action.ActionResult(Map.of()); },
+        new RiskAssessor(), approvals, new ResultVerifier(), new InMemoryActionAudit());
+    OntologyActionAdapter a = adapter(engine, true, true);
+    String approvalId = approvals.create("high_risk");
+    assertThat(a.pendingApprovalIds()).containsExactly(approvalId);
+
+    ApprovalTicket rejected = a.rejectApproval(approvalId, "bob", "风险误判");
+
+    assertThat(rejected.reason()).isEqualTo("风险误判");
+    assertThat(a.pendingApprovalIds()).isEmpty();
+    assertThat(executions.get()).isZero();
   }
 
   @Test

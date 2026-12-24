@@ -27,6 +27,9 @@ public record BridgeActionResponse(String actionId, String status, Map<String, O
   /** 结果字段：补偿说明。 */
   public static final String RESULT_COMPENSATION_DETAIL = "compensation_detail";
 
+  /** 结果字段：等待审批时的审批单 id，调用方凭此走批准并执行链路。 */
+  public static final String RESULT_APPROVAL_ID = "approval_id";
+
   public BridgeActionResponse {
     result = result == null ? Map.of() : Map.copyOf(result);
   }

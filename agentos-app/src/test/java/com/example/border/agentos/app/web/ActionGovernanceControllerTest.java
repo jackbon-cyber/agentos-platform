@@ -1,14 +1,22 @@
 // d:\myproject\agentos-platform\agentos-app\src\test\java\com\example\border\agentos\app\web\ActionGovernanceControllerTest.java
 package com.example.border.agentos.app.web;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.border.agentos.bridge.ontology.action.OntologyActionAdapter;
 import com.example.border.agentos.bridge.ontology.action.PostconditionRuleRegistry;
+import com.example.border.agentos.spi.dto.BridgeActionResponse;
 import com.example.border.agentos.spi.postcondition.PostconditionRule;
+import com.example.border.platform.action.ApprovalTicket;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -66,14 +74,27 @@ class ActionGovernanceControllerTest {
     PostconditionRuleRegistry postconditionRuleRegistry() {
       return new InMemoryRuleRegistry();
     }
+
+    @Bean
+    OntologyActionAdapter ontologyActionAdapter() {
+      return org.mockito.Mockito.mock(OntologyActionAdapter.class);
+    }
   }
 
   @Autowired private MockMvc mockMvc;
   @Autowired private PostconditionRuleRegistry ruleRegistry;
+  @Autowired private OntologyActionAdapter actionAdapter;
 
   @BeforeEach
   void seed() {
     ((InMemoryRuleRegistry) ruleRegistry).rules.clear();
+    org.mockito.Mockito.reset(actionAdapter);
+    when(actionAdapter.pendingApprovals()).thenReturn(List.of(
+        new ApprovalTicket("remote-approval-high_risk", "high_risk", null, false, null)));
+    when(actionAdapter.executeApproved(any(), eq("remote-approval-high_risk"), eq("alice")))
+        .thenReturn(new BridgeActionResponse("high_risk", BridgeActionResponse.STATUS_EXECUTED, Map.of()));
+    when(actionAdapter.rejectApproval(eq("remote-approval-high_risk"), eq("alice"), any()))
+        .thenAnswer(inv -> new ApprovalTicket("remote-approval-high_risk", "high_risk", "alice", false, inv.getArgument(2)));
   }
 
   @Test
@@ -140,6 +161,59 @@ class ActionGovernanceControllerTest {
             delete("/api/agentos/action-governance/postconditions/ChangeLevel")
                 .requestAttr("agentos.resolvedTenant", "tenant-a"))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  @DisplayName("GET 待审列表：返回适配器的待审单")
+  void listApprovals() throws Exception {
+    mockMvc
+        .perform(
+            get("/api/agentos/action-governance/approvals")
+                .requestAttr("agentos.resolvedTenant", "tenant-a")
+                .requestAttr("agentos.operator", "alice"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].id").value("remote-approval-high_risk"))
+        .andExpect(jsonPath("$[0].actionId").value("high_risk"));
+  }
+
+  @Test
+  @DisplayName("批准并执行：审批人取自会话操作者而非请求体，返回 EXECUTED")
+  void executeApprovedUsesSessionOperator() throws Exception {
+    mockMvc
+        .perform(
+            post("/api/agentos/action-governance/approvals/remote-approval-high_risk/execute")
+                .requestAttr("agentos.resolvedTenant", "tenant-a")
+                .requestAttr("agentos.operator", "alice")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"actionId\":\"high_risk\",\"idempotencyKey\":\"k-2\","
+                        + "\"parameters\":{},\"approver\":\"attacker\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value(BridgeActionResponse.STATUS_EXECUTED));
+    org.mockito.Mockito.verify(actionAdapter)
+        .executeApproved(any(), eq("remote-approval-high_risk"), eq("alice"));
+  }
+
+  @Test
+  @DisplayName("拒绝待审单：返回拒绝理由")
+  void rejectApprovalReturnsReason() throws Exception {
+    mockMvc
+        .perform(
+            post("/api/agentos/action-governance/approvals/remote-approval-high_risk/reject")
+                .requestAttr("agentos.resolvedTenant", "tenant-a")
+                .requestAttr("agentos.operator", "alice")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"风险误判\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.reason").value("风险误判"));
+  }
+
+  @Test
+  @DisplayName("审批端点未认证：缺少租户时 403")
+  void approvalsUnauthenticatedRejected() throws Exception {
+    mockMvc
+        .perform(get("/api/agentos/action-governance/approvals"))
+        .andExpect(status().isForbidden());
   }
 
   private void save(String expected) throws Exception {
