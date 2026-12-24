@@ -15,6 +15,14 @@ spring:
 agentos:
   ontology:
     model-version: ontology-v3
+  # 审批链接入 data-agent 统一审批账本；留空 base-uri 时自动退回内存审批实现。
+  # 生产必须以 HTTPS 与独立令牌覆盖，禁止把令牌写进镜像。
+  approvals:
+    remote:
+      base-uri: ${AGENTOS_APPROVALS_REMOTE_BASE_URI:}
+      token: ${AGENTOS_APPROVALS_REMOTE_TOKEN:}
+      tenant: ${AGENTOS_APPROVALS_REMOTE_TENANT:default}
+      category: ${AGENTOS_APPROVALS_REMOTE_CATEGORY:gate}
   idp:
     # demo：不校验 IdP 令牌，仅用于本地运行；oidc：必须校验签名与声明。
     # 为什么不默认 oidc：本地与测试没有 IdP，但默认 demo 的前提是

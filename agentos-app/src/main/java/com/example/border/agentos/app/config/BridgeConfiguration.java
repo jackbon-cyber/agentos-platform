@@ -31,6 +31,7 @@ import com.example.border.platform.context.pipeline.ContextPackage;
 import com.example.border.platform.context.pipeline.ContextPipeline;
 import com.example.border.platform.context.pipeline.ContextRequest;
 import java.util.Map;
+import java.net.URI;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -101,15 +102,44 @@ public class BridgeConfiguration {
    * <p>执行器是可替换的下游端口；默认实现只记录调用参数，
    * 真实企业系统由部署配置注入。
    *
+   * <p>审批实现由配置决定：配置了 data-agent 审批地址与令牌时走远程账本，
+   * 否则保持原有内存审批；核心引擎与校验链无需任何改动。
+   *
+   * @param approvals 审批工作流（远程或内存）
    * @return 动作引擎
    */
   @Bean
-  public ActionEngine actionEngine() {
+  public ActionEngine actionEngine(ApprovalWorkflow approvals) {
     ActionExecutor executor = (ActionRequest request, Map<String, Object> context) ->
         new ActionResult(Map.of("action_id", request.actionId(), "executed", true));
     return new ActionEngine(
-        executor, new RiskAssessor(), new ApprovalWorkflow(), new ResultVerifier(),
+        executor, new RiskAssessor(), approvals, new ResultVerifier(),
         new InMemoryActionAudit());
+  }
+
+  /**
+   * 审批工作流：按配置选择远程账本或内存降级实现。
+   *
+   * <p>为什么要显式 Bean 而不是在引擎里写 if：装配关系是部署决策，
+   * 集中在本类才能一眼看出当前用的是远程还是内存审批。
+   *
+   * @param baseUri data-agent 基址；为空时使用内存实现
+   * @param token data-agent 访问令牌
+   * @param tenant data-agent 租户标识
+   * @param category 补丁失败类别
+   * @return 审批工作流
+   */
+  @Bean
+  public ApprovalWorkflow approvalWorkflow(
+      @Value("${agentos.approvals.remote.base-uri:}") String baseUri,
+      @Value("${agentos.approvals.remote.token:}") String token,
+      @Value("${agentos.approvals.remote.tenant:default}") String tenant,
+      @Value("${agentos.approvals.remote.category:gate}") String category) {
+    if (baseUri == null || baseUri.isBlank()) {
+      return new ApprovalWorkflow();
+    }
+    return new RemoteApprovalWorkflow(
+        URI.create(baseUri.trim()), token, tenant, category, RemoteApprovalWorkflow.DEFAULT_TIMEOUT);
   }
 
   /**
