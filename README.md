@@ -103,6 +103,11 @@ npm run dev
 | POST | `/api/agentos/bridge/context` | 构建语义子图上下文 |
 | POST | `/api/agentos/bridge/mcp` | 调用本体 MCP 工具 |
 | POST | `/api/agentos/bridge/action` | 校验并执行 Action |
+| GET | `/api/agentos/action-governance/approvals` | 待审审批单列表（含跨重启的待审单，远端账本同步重建） |
+| POST | `/api/agentos/action-governance/approvals/{approvalId}/execute` | 批准并执行（先同步远端结论，再执行与后置校验；未批准返回 409） |
+| POST | `/api/agentos/action-governance/approvals/{approvalId}/reject` | 拒绝待审单（只改审批状态，不产生执行副作用） |
+
+审批端点的租户与审批人取自已认证会话，不采信请求体自报值；`PENDING_APPROVAL` 响应含 `approval_id`。
 
 示例：
 
@@ -125,6 +130,8 @@ curl -X POST http://localhost:8082/api/agentos/bridge/context `
 | `IDEMPOTENCY_CONFLICT` | 409 | 幂等键重复 |
 | `RULE_VIOLATED` | 422 | 业务规则拒绝 |
 | `UPSTREAM_FAILURE` | 502 | 上游失败 |
+| `APPROVAL_NOT_FOUND` | 404 | 审批单不存在 |
+| `APPROVAL_NOT_APPROVED` | 409 | 审批单未批准，拒绝执行 |
 
 ## 测试
 
