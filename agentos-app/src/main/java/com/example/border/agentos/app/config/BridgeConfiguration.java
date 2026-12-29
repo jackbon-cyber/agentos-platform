@@ -30,9 +30,12 @@ import com.example.border.platform.agent.mcp.McpServer;
 import com.example.border.platform.context.pipeline.ContextPackage;
 import com.example.border.platform.context.pipeline.ContextPipeline;
 import com.example.border.platform.context.pipeline.ContextRequest;
+import com.example.border.platform.model.TenantRegistry;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.net.URI;
 import javax.sql.DataSource;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -109,12 +112,49 @@ public class BridgeConfiguration {
    * @return 动作引擎
    */
   @Bean
-  public ActionEngine actionEngine(ApprovalWorkflow approvals) {
-    ActionExecutor executor = (ActionRequest request, Map<String, Object> context) ->
-        new ActionResult(Map.of("action_id", request.actionId(), "executed", true));
+  public ActionEngine actionEngine(ApprovalWorkflow approvals,
+      ObjectProvider<OntologyHttpGateway> gatewayProvider) {
+    // 真实执行：配置了语义后端网关才执行，未配置显式失败，禁止本地回显成功冒充企业系统已落地。
+    ActionExecutor executor = (ActionRequest request, Map<String, Object> context) -> {
+      OntologyHttpGateway gateway = gatewayProvider.getIfAvailable();
+      if (gateway == null) {
+        throw new IllegalStateException(
+            "未配置语义后端网关（agentos.ontology.remote.base-uri），桥接动作禁止本地占位执行");
+      }
+      String tenant = String.valueOf(context.getOrDefault("tenant_id", ""));
+      if (tenant.isBlank() || "null".equals(tenant)) {
+        throw new IllegalStateException("桥接动作缺少已认证租户，拒绝执行");
+      }
+      Map<String, Object> body = new LinkedHashMap<>(request.params());
+      body.put("action_id", request.actionId());
+      body.put("idempotency_key", request.idempotencyKey());
+      Map<String, Object> outcome = gateway.executeAction(tenant, body);
+      return new ActionResult(outcome);
+    };
     return new ActionEngine(
         executor, new RiskAssessor(), approvals, new ResultVerifier(),
         new InMemoryActionAudit());
+  }
+
+  /**
+   * 兼容入口：无网关的手工装配（单元测试）默认显式失败执行器。
+   *
+   * @param approvals 审批工作流
+   * @return 动作引擎
+   */
+  public ActionEngine actionEngine(ApprovalWorkflow approvals) {
+    return actionEngine(approvals, new ObjectProvider<OntologyHttpGateway>() {
+      @Override public OntologyHttpGateway getObject() { return null; }
+      @Override public OntologyHttpGateway getObject(Object... args) { return null; }
+      @Override public OntologyHttpGateway getIfAvailable() { return null; }
+      @Override public OntologyHttpGateway getIfUnique() { return null; }
+      @Override public java.util.stream.Stream<OntologyHttpGateway> stream() {
+        return java.util.stream.Stream.empty();
+      }
+      @Override public java.util.stream.Stream<OntologyHttpGateway> orderedStream() {
+        return java.util.stream.Stream.empty();
+      }
+    });
   }
 
   /**
@@ -264,8 +304,9 @@ public class BridgeConfiguration {
    * @return 授权检查
    */
   @Bean
-  public AuthorizationChecker authorizationChecker() {
-    return (tenantId, actionId) -> tenantId != null && !tenantId.isBlank();
+  public AuthorizationChecker authorizationChecker(TenantRegistry tenantRegistry) {
+    // 仅放行已注册且启用的租户；真实 RBAC 仍以 Bean 替换，不动校验链。
+    return (tenantId, actionId) -> tenantRegistry != null && tenantRegistry.exists(tenantId);
   }
 
   /**

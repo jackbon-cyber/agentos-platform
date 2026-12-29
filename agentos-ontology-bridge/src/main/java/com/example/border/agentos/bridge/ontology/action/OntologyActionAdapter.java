@@ -193,8 +193,11 @@ public class OntologyActionAdapter {
   }
 
   private static Map<String, Object> contextOf(BridgeActionRequest request) {
+    // 租户必须进入执行上下文：远程网关据此签发令牌并覆盖请求体租户，
+    // 只在校验链里出现而执行器拿不到，等于授权与执行用了两个租户口径。
     return Map.of(
-        TRACE_ID, String.valueOf(request.parameters().getOrDefault(TRACE_ID, "")));
+        TRACE_ID, String.valueOf(request.parameters().getOrDefault(TRACE_ID, "")),
+        "tenant_id", String.valueOf(request.tenantId()));
   }
 
   /**

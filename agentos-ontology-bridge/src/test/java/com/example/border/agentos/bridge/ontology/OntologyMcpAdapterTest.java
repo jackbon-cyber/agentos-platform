@@ -71,18 +71,24 @@ class OntologyMcpAdapterTest {
   }
 
   @Test
-  @DisplayName("工具名来自上游常量：适配器不得持有自己的硬编码工具清单")
+  @DisplayName("工具名来自上游常量：有后端的成功、无后端的显式拒绝，不回显冒充")
   void toolNamesComeFromUpstreamConstant() {
     // 为何这样断言：如果适配器自己维护一份工具名，上游增删工具时两侧必然漂移。
-    // 这里以「上游每个标准工具都能被适配器识别为已知」作为同源证明。
+    // 当前真实后端仅 build_context/execute_action；其余标准工具名已知但无后端，
+    // 必须显式拒绝而不是参数回显成功。
     OntologyMcpAdapter adapter = adapter();
+    BridgeMcpResponse response = adapter.call(
+        new BridgeMcpRequest("t-1", "build_context", Map.of("workspace_id", "ws-a", "task", "任务")));
+    assertThat(response.success()).isTrue();
     for (String tool : McpServer.STANDARD_TOOLS) {
-      if ("execute_action".equals(tool)) {
-        continue; // 由 StubBusinessService 明确不支持，另有 Action 适配器覆盖
+      if ("build_context".equals(tool) || "execute_action".equals(tool)) {
+        continue;
       }
-      BridgeMcpResponse response = adapter.call(
-          new BridgeMcpRequest("t-1", tool, Map.of("workspace_id", "ws-a", "task", "任务")));
-      assertThat(response.success()).as("工具 %s 应被识别", tool).isTrue();
+      assertThatThrownBy(() -> adapter.call(
+          new BridgeMcpRequest("t-1", tool, Map.of("workspace_id", "ws-a", "task", "任务"))))
+          .isInstanceOf(BridgeException.class)
+          .extracting(e -> ((BridgeException) e).errorCode())
+          .isEqualTo(AgentOsErrorCode.UNKNOWN_MCP_TOOL);
     }
   }
 }

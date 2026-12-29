@@ -129,11 +129,11 @@ class BridgeEndToEndTest {
   }
 
   @Test
-  @DisplayName("mcp 已注册工具：返回成功")
+  @DisplayName("mcp 有真实后端工具（build_context）：返回成功")
   void mcpRegisteredToolSucceeds() {
     ResponseEntity<BridgeMcpResponse> response = postAuthenticated(
         MCP_URL,
-        new BridgeMcpRequest("t-1", "list_object_types", Map.of()),
+        new BridgeMcpRequest("t-1", "build_context", Map.of("task", "查询客户")),
         BridgeMcpResponse.class);
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -152,16 +152,16 @@ class BridgeEndToEndTest {
   }
 
   @Test
-  @DisplayName("action 成功：返回 EXECUTED")
-  void actionSucceeds() {
-    ResponseEntity<BridgeActionResponse> response = postAuthenticated(
+  @DisplayName("action 无远程网关：显式失败 502，禁止本地回显成功")
+  void actionWithoutGatewayFailsClosed() {
+    ResponseEntity<Map> response = postAuthenticated(
         ACTION_URL,
         new BridgeActionRequest("t-1", "ChangeLevel", UUID.randomUUID().toString(), Map.of()),
-        BridgeActionResponse.class);
+        Map.class);
 
-    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isNotNull();
-    assertThat(response.getBody().status()).isEqualTo(BridgeActionResponse.STATUS_EXECUTED);
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
+    assertThat(response.getBody())
+        .containsEntry("code", AgentOsErrorCode.UPSTREAM_FAILURE.name());
   }
 
   @Test
@@ -195,14 +195,19 @@ class BridgeEndToEndTest {
     // 若自报值生效，两次调用的唯一约束前缀不同，第二次就会成功（即越权可写）。
     String key = UUID.randomUUID().toString();
 
-    ResponseEntity<BridgeActionResponse> first = postAuthenticated(
+    // 本用例 Spring 上下文未配置远端本体网关，首调执行 fail-closed 返回 502，
+    // 但幂等键已按已认证租户落库；第二调换自报 tenant-b 若生效会再次走执行返回 502，
+    // 若被忽略则同键冲突返回 409 —— 以此证明自报租户被忽略。
+    ResponseEntity<Map> first = postAuthenticated(
         ACTION_URL, new BridgeActionRequest("tenant-a", "ChangeLevel", key, Map.of()),
-        BridgeActionResponse.class);
+        Map.class);
     ResponseEntity<Map> second = postAuthenticated(
         ACTION_URL, new BridgeActionRequest("tenant-b", "ChangeLevel", key, Map.of()),
         Map.class);
 
-    assertThat(first.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(first.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
+    assertThat(first.getBody())
+        .containsEntry("code", AgentOsErrorCode.UPSTREAM_FAILURE.name());
     assertThat(second.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     assertThat(second.getBody())
         .containsEntry("code", AgentOsErrorCode.IDEMPOTENCY_CONFLICT.name());

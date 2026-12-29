@@ -106,7 +106,12 @@ public final class RemoteApprovalWorkflow extends ApprovalWorkflow {
     this.tenant = tenant == null || tenant.isBlank() ? DEFAULT_TENANT : tenant.trim();
     this.category = category == null || category.isBlank() ? DEFAULT_CATEGORY : category.trim();
     this.timeout = timeout == null ? DEFAULT_TIMEOUT : timeout;
-    this.httpClient = HttpClient.newBuilder().connectTimeout(this.timeout).build();
+    // 显式禁用系统代理选择器：本机/容器内审批服务端通常为内网或 localhost 地址，
+    // 若 JVM 系统属性 http.proxyHost 把回环请求绕到外部代理会连接超时而误报远端不可用。
+    this.httpClient = HttpClient.newBuilder()
+        .connectTimeout(this.timeout)
+        .proxy(java.net.ProxySelector.of(null))
+        .build();
   }
 
   /**
