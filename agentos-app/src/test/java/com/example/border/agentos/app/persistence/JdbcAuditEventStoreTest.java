@@ -33,8 +33,9 @@ class JdbcAuditEventStoreTest {
   private static final String PASSWORD =
       System.getenv().getOrDefault("AGENTOS_DB_PASSWORD", "agentos_app");
 
-  private static final String TENANT_A = "tenant-a";
-  private static final String TENANT_B = "tenant-b";
+  // 每轮测试使用独立租户，避免全量回归时其他用例向同一租户追加数据导致计数断言抖动。
+  private String tenantA;
+  private String tenantB;
 
   private DataSource dataSource;
   private TenantContext tenantContext;
@@ -50,8 +51,11 @@ class JdbcAuditEventStoreTest {
     dataSource = pg;
     tenantContext = new TenantContext();
     store = new JdbcAuditEventStore(dataSource, tenantContext);
+    String suffix = UUID.randomUUID().toString();
+    tenantA = "tenant-a-" + suffix;
+    tenantB = "tenant-b-" + suffix;
     // 用唯一目标隔离并行测试的数据，避免跨测试互相干扰。
-    uniqueTarget = "target-" + UUID.randomUUID();
+    uniqueTarget = "target-" + suffix;
   }
 
   private AuditEvent event(String tenantId, String target, AuditAction action, Instant at,
@@ -72,15 +76,15 @@ class JdbcAuditEventStoreTest {
   @Test
   @DisplayName("追加后可检索，计数增加")
   void appendThenSearch() {
-    long before = tenantContext.callInTenant(TenantId.of(TENANT_A), store::count);
+    long before = tenantContext.callInTenant(TenantId.of(tenantA), store::count);
     Instant now = Instant.now();
 
-    appendIn(TENANT_A, event(TENANT_A, uniqueTarget, AuditAction.TOOL_INVOKED, now, "详情"));
+    appendIn(tenantA, event(tenantA, uniqueTarget, AuditAction.TOOL_INVOKED, now, "详情"));
 
-    List<AuditEvent> found = searchIn(TENANT_A, uniqueTarget, null, null, null);
+    List<AuditEvent> found = searchIn(tenantA, uniqueTarget, null, null, null);
     assertThat(found).hasSize(1);
     assertThat(found.get(0).target()).isEqualTo(uniqueTarget);
-    assertThat(tenantContext.callInTenant(TenantId.of(TENANT_A), store::count))
+    assertThat(tenantContext.callInTenant(TenantId.of(tenantA), store::count))
         .isEqualTo(before + 1);
   }
 
@@ -88,10 +92,10 @@ class JdbcAuditEventStoreTest {
   @DisplayName("按动作过滤：只返回该动作")
   void filtersByAction() {
     Instant now = Instant.now();
-    appendIn(TENANT_A, event(TENANT_A, uniqueTarget, AuditAction.TOOL_INVOKED, now, "a"));
-    appendIn(TENANT_A, event(TENANT_A, uniqueTarget, AuditAction.PERMISSION_DENIED, now, "b"));
+    appendIn(tenantA, event(tenantA, uniqueTarget, AuditAction.TOOL_INVOKED, now, "a"));
+    appendIn(tenantA, event(tenantA, uniqueTarget, AuditAction.PERMISSION_DENIED, now, "b"));
 
-    List<AuditEvent> found = searchIn(TENANT_A, uniqueTarget, AuditAction.PERMISSION_DENIED,
+    List<AuditEvent> found = searchIn(tenantA, uniqueTarget, AuditAction.PERMISSION_DENIED,
         null, null);
 
     assertThat(found).hasSize(1);
@@ -102,11 +106,11 @@ class JdbcAuditEventStoreTest {
   @DisplayName("按时间区间过滤")
   void filtersByTimeRange() {
     Instant base = Instant.parse("2026-01-01T00:00:00Z");
-    appendIn(TENANT_A, event(TENANT_A, uniqueTarget, AuditAction.TOOL_INVOKED,
+    appendIn(tenantA, event(tenantA, uniqueTarget, AuditAction.TOOL_INVOKED,
         base.minusSeconds(3600), "早"));
-    appendIn(TENANT_A, event(TENANT_A, uniqueTarget, AuditAction.TOOL_INVOKED, base, "中"));
+    appendIn(tenantA, event(tenantA, uniqueTarget, AuditAction.TOOL_INVOKED, base, "中"));
 
-    List<AuditEvent> found = searchIn(TENANT_A, uniqueTarget, null,
+    List<AuditEvent> found = searchIn(tenantA, uniqueTarget, null,
         base.minusSeconds(60), base.plusSeconds(60));
 
     assertThat(found).hasSize(1);
@@ -116,15 +120,15 @@ class JdbcAuditEventStoreTest {
   @Test
   @DisplayName("跨租户不可见：租户 B 查不到租户 A 的事件")
   void crossTenantInvisible() {
-    appendIn(TENANT_A, event(TENANT_A, uniqueTarget, AuditAction.TOOL_INVOKED, Instant.now(), "a"));
+    appendIn(tenantA, event(tenantA, uniqueTarget, AuditAction.TOOL_INVOKED, Instant.now(), "a"));
 
-    assertThat(searchIn(TENANT_B, uniqueTarget, null, null, null)).isEmpty();
+    assertThat(searchIn(tenantB, uniqueTarget, null, null, null)).isEmpty();
   }
 
   @Test
   @DisplayName("无租户上下文：返回空而不是全部数据")
   void withoutTenantReturnsEmpty() {
-    appendIn(TENANT_A, event(TENANT_A, uniqueTarget, AuditAction.TOOL_INVOKED, Instant.now(), "a"));
+    appendIn(tenantA, event(tenantA, uniqueTarget, AuditAction.TOOL_INVOKED, Instant.now(), "a"));
 
     // 没有租户上下文时策略不匹配任何行。
     assertThat(store.search("user-1", uniqueTarget, null, null, null)).isEmpty();

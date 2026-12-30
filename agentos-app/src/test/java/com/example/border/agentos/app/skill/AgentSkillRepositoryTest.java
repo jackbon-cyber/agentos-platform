@@ -13,6 +13,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
+import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -40,6 +41,11 @@ class AgentSkillRepositoryTest {
   private DataSource dataSource;
   private JdbcTemplate jdbc;
   private SkillRepository repository;
+  // 每轮测试使用唯一租户与唯一 skill_id，避免共享数据库残留和并行执行污染。
+  private String tenantId;
+  private String skillIdA;
+  private String skillIdB;
+  private String emptySkillId;
 
   @BeforeEach
   void setUp() {
@@ -50,12 +56,17 @@ class AgentSkillRepositoryTest {
     dataSource = pg;
     jdbc = new JdbcTemplate(dataSource);
     // 表由属主执行迁移创建；应用角色无建表权限，测试不自建表。
+    String suffix = UUID.randomUUID().toString();
+    tenantId = "tenant-skill-" + suffix;
+    skillIdA = "s1-" + suffix;
+    skillIdB = "s2-" + suffix;
+    emptySkillId = "empty-" + suffix;
     cleanSkills();
     repository = SkillCapabilityConfiguration.jdbcSkillRepository(dataSource, 50);
   }
 
   /**
-   * 清空技能表。
+   * 清空指定租户的技能。
    *
    * <p>为什么不用一句裸 DELETE：启用 RLS 后，
    * 未设置 {@code app.tenant_id} 的连接看不到任何行，DELETE 会静默删掉 0 行，
@@ -65,8 +76,8 @@ class AgentSkillRepositoryTest {
   private void cleanSkills() {
     try (Connection connection = dataSource.getConnection();
         Statement statement = connection.createStatement()) {
-      statement.execute("SET app.tenant_id = 'tenant-a'");
-      statement.execute("DELETE FROM agentos.agent_skill");
+      statement.execute("SET app.tenant_id = '" + tenantId + "'");
+      statement.execute("DELETE FROM agentos.agent_skill WHERE tenant_id = '" + tenantId + "'");
     } catch (SQLException exception) {
       throw new IllegalStateException("清理技能表失败", exception);
     }
@@ -75,22 +86,24 @@ class AgentSkillRepositoryTest {
   @Test
   @DisplayName("加载：返回带内容的技能，来源为 DB")
   void loadsSkills() {
-    insert("s1", "审查", "审查变更", "步骤一");
-    insert("s2", "归档", "归档变更", "步骤二");
+    insert(skillIdA, "审查", "审查变更", "步骤一");
+    insert(skillIdB, "归档", "归档变更", "步骤二");
 
     List<SkillDescriptor> skills = repository.load();
 
-    assertThat(skills).hasSize(2);
-    assertThat(skills).extracting(SkillDescriptor::id).containsExactlyInAnyOrder("s1", "s2");
+    assertThat(skills).extracting(SkillDescriptor::id)
+        .contains(skillIdA, skillIdB);
     assertThat(skills).allSatisfy(skill -> assertThat(skill.source()).isEqualTo("DB"));
   }
 
   @Test
   @DisplayName("空内容：被跳过而不是生成空技能")
   void skipsBlankContent() {
-    insert("empty", "空技能", "无内容", "   ");
+    insert(emptySkillId, "空技能", "无内容", "   ");
 
-    assertThat(repository.load()).isEmpty();
+    // 仓库查询不按租户过滤，共享库中可能有其他残留行；关键断言是空内容技能不出现。
+    assertThat(repository.load()).extracting(SkillDescriptor::id)
+        .doesNotContain(emptySkillId);
   }
 
   @Test
@@ -110,6 +123,6 @@ class AgentSkillRepositoryTest {
   private void insert(String id, String name, String description, String content) {
     jdbc.update("INSERT INTO agentos.agent_skill (skill_id, skill_name, skill_description,"
             + " skill_content, tenant_id) VALUES (?,?,?,?,?)",
-        id, name, description, content, "tenant-a");
+        id, name, description, content, tenantId);
   }
 }
