@@ -3,6 +3,8 @@ package com.example.border.agentos.app.web;
 
 import com.example.border.agentos.app.release.ReleaseAuditRecorder;
 import com.example.border.agentos.app.security.SessionTenantFilter;
+import com.example.border.agentos.release.CanaryRouter;
+import com.example.border.agentos.release.CanaryRouting;
 import com.example.border.agentos.release.ReleaseRepository;
 import com.example.border.agentos.release.ReleaseService;
 import com.example.border.agentos.spi.release.ArtifactVersion;
@@ -131,6 +133,28 @@ public class ReleaseController {
       @RequestParam ReleaseEnvironment environment,
       HttpServletRequest servletRequest) {
     return ResponseEntity.ok(service(servletRequest).rollback(artifactId, environment));
+  }
+
+  /**
+   * 查询灰度路由结果（只读，不写发布记录）。
+   *
+   * @param artifactId 制品标识
+   * @param environment 环境
+   * @param subjectKey 主体标识（参与确定性分桶）
+   * @param servletRequest 当前请求（取会话租户，忽略客户端自报租户）
+   * @return 路由结果（含桶值与灰度/稳定版本，可复现）
+   */
+  @GetMapping("/routing")
+  public ResponseEntity<CanaryRouting> routing(
+      @RequestParam String artifactId,
+      @RequestParam ReleaseEnvironment environment,
+      @RequestParam String subjectKey,
+      HttpServletRequest servletRequest) {
+    Object tenant = servletRequest.getAttribute(SessionTenantFilter.TENANT_ATTRIBUTE);
+    String tenantId = tenant == null ? "" : tenant.toString();
+    return ResponseEntity.ok(
+        new CanaryRouter(new ReleaseService(repository, "query"))
+            .route(artifactId, environment, tenantId, subjectKey));
   }
 
   private ReleaseService service(HttpServletRequest request) {

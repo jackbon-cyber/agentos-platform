@@ -14,6 +14,7 @@ import {
 } from 'antd';
 import {
   currentRelease,
+  getCanaryRouting,
   listArtifactVersions,
   registerArtifactVersion,
   releaseArtifact,
@@ -24,6 +25,7 @@ import { ErrorAlert } from '../components/ErrorAlert';
 import type {
   ArtifactKind,
   ArtifactVersion,
+  CanaryRouting,
   ReleaseEnvironment,
   ReleaseRecord,
 } from '../api/types';
@@ -61,6 +63,8 @@ export function ReleasePage({
   const [contentRef, setContentRef] = useState('models/customer-order/V1.json');
   const [releaseVersion, setReleaseVersion] = useState<string | undefined>(undefined);
   const [canaryPercent, setCanaryPercent] = useState(100);
+  const [routingSubject, setRoutingSubject] = useState('user-1');
+  const [routing, setRouting] = useState<CanaryRouting | undefined>(undefined);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -85,6 +89,17 @@ export function ReleasePage({
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  async function queryRouting() {
+    setError(null);
+    try {
+      setRouting(await getCanaryRouting({ artifactId, environment, subjectKey: routingSubject }));
+    } catch (caught) {
+      const known = caught as { code?: string; message?: string };
+      setError({ code: known.code ?? 'UNKNOWN', message: known.message ?? '请求失败' });
+      setRouting(undefined);
+    }
+  }
 
   async function run(action: () => Promise<unknown>) {
     setLoading(true);
@@ -230,6 +245,36 @@ export function ReleasePage({
             回滚
           </Button>
         </Space>
+      </Card>
+
+      <Card title="灰度路由查询">
+        <Space wrap>
+          <Input
+            aria-label="路由主体"
+            addonBefore="主体"
+            value={routingSubject}
+            onChange={(event) => setRoutingSubject(event.target.value)}
+            style={{ width: 280 }}
+          />
+          <Button onClick={() => void queryRouting()}>查询路由</Button>
+        </Space>
+        {routing ? (
+          <Descriptions column={2} style={{ marginTop: 16 }} bordered size="small">
+            <Descriptions.Item label="命中版本">
+              <Tag color="green">{routing.routedVersion}</Tag>
+              <span>{routing.route}</span>
+            </Descriptions.Item>
+            <Descriptions.Item label="分桶">
+              {routing.bucket} / 灰度 {routing.canaryPercent}%
+            </Descriptions.Item>
+            <Descriptions.Item label="灰度版本">{routing.canaryVersion}</Descriptions.Item>
+            <Descriptions.Item label="稳定版本">
+              {routing.stableVersion ?? '无（首次发布）'}
+            </Descriptions.Item>
+          </Descriptions>
+        ) : (
+          <div style={{ marginTop: 12 }}>尚未查询路由（只读，不改变发布记录）。</div>
+        )}
       </Card>
 
       <Card title="已登记版本">

@@ -22,14 +22,15 @@ describe('workspace-registry', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('每个不可用工作区都给出原因', () => {
+  it('每个不可用工作区都给出原因（阶段4/5接入后应无不可用工作区）', () => {
     const unavailable = WORKSPACES.filter(
       (workspace) => workspace.availability === 'UNAVAILABLE',
     );
-    expect(unavailable.length).toBeGreaterThan(0);
     for (const workspace of unavailable) {
       expect(workspace.unavailableReason).toBeTruthy();
     }
+    expect(findWorkspace('integration-hub')?.availability).toBe('AVAILABLE');
+    expect(findWorkspace('evaluation-lab')?.availability).toBe('AVAILABLE');
   });
 
   it('按 key 查找', () => {

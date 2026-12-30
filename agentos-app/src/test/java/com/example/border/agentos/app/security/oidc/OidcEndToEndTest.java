@@ -149,6 +149,25 @@ class OidcEndToEndTest {
   }
 
   @Test
+  @DisplayName("生产联调：篡改签名必须拒绝（真实 JWKS 拉取后验签失败）")
+  void tamperedSignatureRejected() throws Exception {
+    String valid = token(claims());
+    String[] parts = valid.split("\\.");
+    String tampered = parts[0] + "." + parts[1] + "." + parts[2] + "tamper";
+    assertThatThrownBy(() -> authenticator().authenticate("user-1", tampered))
+        .isInstanceOf(OidcException.class);
+  }
+
+  @Test
+  @DisplayName("生产联调：缺少 workspace 声明必须拒绝")
+  void missingWorkspaceClaimRejected() throws Exception {
+    Map<String, Object> incomplete = claims();
+    incomplete.remove("workspace_id");
+    assertThatThrownBy(() -> authenticator().authenticate("user-1", token(incomplete)))
+        .isInstanceOf(OidcException.class);
+  }
+
+  @Test
   @DisplayName("JWKS 不可达时必须失败，而不是跳过验签")
   void unreachableJwksFails() throws Exception {
     OidcIdpAuthenticator authenticator = authenticator();

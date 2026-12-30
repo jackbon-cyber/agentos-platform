@@ -5,13 +5,20 @@ import type {
   ArtifactKind,
   ArtifactVersion,
   AuditEvent,
+  CanaryRouting,
+  Connector,
   ContextResponse,
   ErrorResponse,
+  EvalRunRecord,
+  EvalSample,
   HealthStatus,
   McpResponse,
   PostconditionRule,
+  ProbeResult,
   ReleaseEnvironment,
   ReleaseRecord,
+  SiteProfile,
+  TelemetryEvent,
   UiSurface,
 } from './types';
 
@@ -59,6 +66,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   RELEASE_CONFLICT: '发布冲突，请稍后重试',
   RELEASE_NOTHING_TO_ROLLBACK: '没有可回滚的历史版本',
   POSTCONDITION_UNVERIFIED: '动作已执行，但业务状态回查未通过',
+  RESOURCE_NOT_FOUND: '资源不存在',
+  CONNECTOR_CONFLICT: '连接器已存在，标识不可重复登记',
+  CONNECTOR_NOT_FOUND: '连接器不存在',
 };
 
 /** 桥接层调用错误。 */
@@ -319,4 +329,76 @@ export function deletePostconditionRule(actionId: string): Promise<void> {
 /** 校验一个 UI 表面。 */
 export function validateUiSurface(surface: unknown): Promise<UiSurfaceValidation> {
   return postJson<UiSurfaceValidation>('/api/agentos/ui/surfaces/validate', surface);
+}
+
+/** 查询灰度路由（只读，同一主体稳定命中）。 */
+export function getCanaryRouting(input: {
+  artifactId: string;
+  environment: ReleaseEnvironment;
+  subjectKey: string;
+}): Promise<CanaryRouting> {
+  const query = new URLSearchParams({
+    artifactId: input.artifactId,
+    environment: input.environment,
+    subjectKey: input.subjectKey,
+  });
+  return getJson<CanaryRouting>(`/api/agentos/releases/routing?${query.toString()}`);
+}
+
+/** 提交评估运行（经真实桥接链产出后按期望关键词判定）。 */
+export function runEvaluation(samples: EvalSample[]): Promise<EvalRunRecord> {
+  return postJson<EvalRunRecord>('/api/agentos/eval-lab/runs', { samples });
+}
+
+/** 列出本租户评估运行记录。 */
+export function listEvalRuns(): Promise<EvalRunRecord[]> {
+  return getJson<EvalRunRecord[]>('/api/agentos/eval-lab/runs');
+}
+
+/** 登记/幂等更新 FDE 现场画像。 */
+export function upsertSiteProfile(profile: SiteProfile): Promise<SiteProfile> {
+  return postJson<SiteProfile>('/api/agentos/fde/site-profile', profile);
+}
+
+/** 列出本租户现场画像。 */
+export function listSiteProfiles(): Promise<SiteProfile[]> {
+  return getJson<SiteProfile[]>('/api/agentos/fde/site-profile');
+}
+
+/** 追加遥测事件（只追加）。 */
+export function appendTelemetry(event: TelemetryEvent): Promise<TelemetryEvent> {
+  return postJson<TelemetryEvent>('/api/agentos/fde/telemetry', event);
+}
+
+/** 检索本租户遥测。 */
+export function listTelemetry(eventType?: string): Promise<TelemetryEvent[]> {
+  const suffix = eventType ? `?eventType=${encodeURIComponent(eventType)}` : '';
+  return getJson<TelemetryEvent[]>(`/api/agentos/fde/telemetry${suffix}`);
+}
+
+/** 登记连接器（credentialRef 只存引用名，禁止明文密钥）。 */
+export function registerConnector(connector: Connector): Promise<Connector> {
+  return postJson<Connector>('/api/agentos/integrations/connectors', connector);
+}
+
+/** 列出本租户连接器。 */
+export function listConnectors(): Promise<Connector[]> {
+  return getJson<Connector[]>('/api/agentos/integrations/connectors');
+}
+
+/** 注销连接器。 */
+export function deleteConnector(connectorId: string): Promise<void> {
+  return requestJson<void>(
+    'DELETE',
+    `/api/agentos/integrations/connectors/${encodeURIComponent(connectorId)}`,
+    undefined,
+  );
+}
+
+/** 真实 HTTP 连通性探测。 */
+export function probeConnector(connectorId: string): Promise<ProbeResult> {
+  return postJson<ProbeResult>(
+    `/api/agentos/integrations/connectors/${encodeURIComponent(connectorId)}/probe`,
+    {},
+  );
 }

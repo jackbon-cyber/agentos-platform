@@ -53,10 +53,8 @@ export const WORKSPACES: WorkspaceDefinition[] = [
   {
     key: 'integration-hub',
     label: 'Integration Hub',
-    availability: 'UNAVAILABLE',
-    unavailableReason:
-      '后端尚未提供连接器注册与数据映射端点（当前只有 JDBC / REST / CSV 连接器实现，没有管理 API）。',
-    summary: '连接器注册、字段映射、身份画像。',
+    availability: 'AVAILABLE',
+    summary: '连接器登记、真实连通性探测与凭据引用管理。',
     render: () => <IntegrationHubPage />,
   },
   {
@@ -76,9 +74,8 @@ export const WORKSPACES: WorkspaceDefinition[] = [
   {
     key: 'evaluation-lab',
     label: 'Evaluation Lab',
-    availability: 'UNAVAILABLE',
-    unavailableReason: '后端尚未提供评测用例执行与回归分析的端点。',
-    summary: '用例执行、回归分析、评测基准。',
+    availability: 'AVAILABLE',
+    summary: '经桥接链真实产出后按期望关键词判定，并保留运行明细。',
     render: () => <EvaluationLabPage />,
   },
   {

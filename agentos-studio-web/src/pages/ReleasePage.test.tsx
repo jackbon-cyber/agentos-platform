@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReleasePage } from './ReleasePage';
 import {
   currentRelease,
+  getCanaryRouting,
   listArtifactVersions,
   releaseArtifact,
   releaseHistory,
@@ -18,6 +19,7 @@ vi.mock('../api/client', async () => {
     ...actual,
     listArtifactVersions: vi.fn(),
     currentRelease: vi.fn(),
+    getCanaryRouting: vi.fn(),
     releaseHistory: vi.fn(),
     releaseArtifact: vi.fn(),
     rollbackRelease: vi.fn(),
@@ -29,6 +31,7 @@ const mockedCurrent = vi.mocked(currentRelease);
 const mockedHistory = vi.mocked(releaseHistory);
 const mockedRelease = vi.mocked(releaseArtifact);
 const mockedRollback = vi.mocked(rollbackRelease);
+const mockedRouting = vi.mocked(getCanaryRouting);
 
 function record(version: string, rollback = false): ReleaseRecord {
   return {
@@ -49,6 +52,7 @@ describe('ReleasePage', () => {
     mockedHistory.mockReset();
     mockedRelease.mockReset();
     mockedRollback.mockReset();
+    mockedRouting.mockReset();
     mockedVersions.mockResolvedValue([
       {
         artifactId: 'customer-order',
@@ -134,5 +138,27 @@ describe('ReleasePage', () => {
       expect(screen.getByTestId('error-alert')).toBeInTheDocument();
     });
     expect(screen.getByText('RELEASE_VERSION_NOT_FOUND')).toBeInTheDocument();
+  });
+
+  it('查询灰度路由展示命中版本与分桶', async () => {
+    mockedRouting.mockResolvedValue({
+      artifactId: 'customer-order',
+      environment: 'STAGING',
+      canaryVersion: 'V2',
+      stableVersion: 'V1',
+      canaryPercent: 50,
+      bucket: 12,
+      routedVersion: 'V2',
+      route: 'CANARY',
+    });
+    render(<ReleasePage />);
+    await userEvent.click(await screen.findByRole('button', { name: /查询路由/ }));
+    await waitFor(() => expect(screen.getByText('V2')).toBeInTheDocument());
+    expect(screen.getByText(/12 \/ 灰度 50%/)).toBeInTheDocument();
+    expect(mockedRouting).toHaveBeenCalledWith({
+      artifactId: 'customer-order',
+      environment: 'STAGING',
+      subjectKey: 'user-1',
+    });
   });
 });

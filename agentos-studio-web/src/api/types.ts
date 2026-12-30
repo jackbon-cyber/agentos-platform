@@ -148,3 +148,77 @@ export interface HealthStatus {
   /** 当前认证模式说明；演示模式表示不校验 IdP 令牌。 */
   idpMode?: string;
 }
+
+/** 灰度路由结果，与后端 CanaryRouting 保持一致。 */
+export interface CanaryRouting {
+  artifactId: string;
+  environment: ReleaseEnvironment;
+  canaryVersion: string;
+  stableVersion: string | null;
+  canaryPercent: number;
+  bucket: number;
+  routedVersion: string;
+  route: string;
+}
+
+/** 评估样本。 */
+export interface EvalSample {
+  sampleId: string;
+  workspaceId: string;
+  task: string;
+  expectedKeyword?: string;
+  parameters?: Record<string, unknown>;
+}
+
+/** 单样本评估结果。 */
+export interface EvalSampleResult {
+  sampleId: string;
+  passed: boolean;
+  actualSummary: string;
+  errorCode: string | null;
+  errorMessage: string | null;
+}
+
+/** 评估运行记录。 */
+export interface EvalRunRecord {
+  runId: string;
+  tenantId: string;
+  createdAt: string;
+  total: number;
+  passed: number;
+  results: EvalSampleResult[];
+  storageMode: string;
+}
+
+/** FDE 现场画像。 */
+export interface SiteProfile {
+  siteId: string;
+  customerName: string;
+  environment: string;
+  industry: string | null;
+  notes: string | null;
+}
+
+/** FDE 遥测事件（只追加）。 */
+export interface TelemetryEvent {
+  eventType: string;
+  target: string | null;
+  detail: string | null;
+  occurredAt: string | null;
+}
+
+/** 企业连接器（凭据只存引用名）。 */
+export interface Connector {
+  connectorId: string;
+  kind: string;
+  baseUri: string;
+  credentialRef: string;
+}
+
+/** 连通性探测结果。 */
+export interface ProbeResult {
+  connectorId: string;
+  reachable: boolean;
+  statusCode: number | null;
+  error: string | null;
+}

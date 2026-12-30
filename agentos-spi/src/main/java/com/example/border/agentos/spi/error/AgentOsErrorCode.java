@@ -58,7 +58,16 @@ public enum AgentOsErrorCode {
   APPROVAL_NOT_FOUND(404, "审批单不存在"),
 
   /** 审批尚未通过，外部系统不得被调用。 */
-  APPROVAL_NOT_APPROVED(409, "审批尚未通过");
+  APPROVAL_NOT_APPROVED(409, "审批尚未通过"),
+
+  /** 通用资源不存在（非制品语义）。 */
+  RESOURCE_NOT_FOUND(404, "资源不存在"),
+
+  /** 同一租户下连接器标识重复登记。 */
+  CONNECTOR_CONFLICT(409, "连接器已存在，标识不可重复登记"),
+
+  /** 连接器不存在。 */
+  CONNECTOR_NOT_FOUND(404, "连接器不存在");
 
   private final int httpStatus;
   private final String defaultMessage;
