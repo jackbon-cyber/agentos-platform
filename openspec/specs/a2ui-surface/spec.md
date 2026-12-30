@@ -1,7 +1,7 @@
-# a2ui-surface Specification
+﻿# a2ui-surface Specification
 
 ## Purpose
-TBD - created by archiving change a2ui-surface-protocol. Update Purpose after archive.
+定义 A2UI 界面表面的声明式组件白名单与安全边界：界面只允许白名单内的声明式组件，禁止携带脚本、事件处理器或任意 HTML，确保远端产出的界面可安全渲染且不可执行任意代码。
 
 ## Requirements
 

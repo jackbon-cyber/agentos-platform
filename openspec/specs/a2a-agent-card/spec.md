@@ -1,7 +1,7 @@
-# a2a-agent-card Specification
+﻿# a2a-agent-card Specification
 
 ## Purpose
-TBD - created by archiving change a2a-agent-card. Update Purpose after archive.
+定义 A2A 智能体卡片的自描述结构与校验规则：卡片必须声明名称、描述、版本、能力与技能列表，非法字段在构造时被拒绝，使调用方无需硬编码即可发现并校验 Agent 能力。
 
 ## Requirements
 

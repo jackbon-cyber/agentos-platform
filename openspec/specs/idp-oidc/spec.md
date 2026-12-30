@@ -1,7 +1,7 @@
 # idp-oidc Specification
 
 ## Purpose
-定义 OIDC 模式下的身份来源与令牌验签要求，确保系统只采信已验签的 IdP 令牌身份。
+定义 OIDC 模式下的身份来源与验签要求：系统只采信通过验签且声明有效的 IdP 令牌，以其声明作为用户与租户依据，禁止采信请求体自报身份。
 
 ## Requirements
 

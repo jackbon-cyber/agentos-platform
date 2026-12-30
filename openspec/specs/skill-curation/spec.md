@@ -1,7 +1,7 @@
-# skill-curation Specification
+﻿# skill-curation Specification
 
 ## Purpose
-TBD - created by archiving change skill-curation-wiring. Update Purpose after archive.
+定义技能仓库的自有表加载与内容过滤规则：技能从 AgentOS 自有表加载、空内容行跳过、查询失败必须抛错而不是静默返回空列表。
 
 ## Requirements
 

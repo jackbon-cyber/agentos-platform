@@ -1,7 +1,7 @@
-# audit-trail Specification
+﻿# audit-trail Specification
 
 ## Purpose
-TBD - created by archiving change audit-trail-persistence. Update Purpose after archive.
+定义审计事件的持久化与脱敏要求：审计只追加不可修改删除，敏感信息写入前必须脱敏，为事后追责提供可信记录。
 
 ## Requirements
 

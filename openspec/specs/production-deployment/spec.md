@@ -1,7 +1,7 @@
 # production-deployment Specification
 
 ## Purpose
-定义生产部署的最小权限与运行时安全基线，包括非 root 运行、只读文件系统与能力丢弃。
+定义生产部署的最小权限与运行时安全基线：容器必须非 root 运行、根文件系统只读、丢弃全部 capability，并配置完整探针与资源边界。
 
 ## Requirements
 

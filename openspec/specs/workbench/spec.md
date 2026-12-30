@@ -1,7 +1,7 @@
-# workbench Specification
+﻿# workbench Specification
 
 ## Purpose
-TBD - created by archiving change fde-workbench. Update Purpose after archive.
+定义工作台八大工作区的导航与真实性要求：八个工作区均为一等入口，未被后端支持的能力必须显式标注不可用，禁止展示伪造数据。
 
 ## Requirements
 

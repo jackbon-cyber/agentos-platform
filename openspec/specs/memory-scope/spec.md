@@ -1,7 +1,7 @@
-# memory-scope Specification
+﻿# memory-scope Specification
 
 ## Purpose
-TBD - created by archiving change memory-scope-wiring. Update Purpose after archive.
+定义记忆作用域的租户解析规则：作用域租户只能来自服务端会话上下文，禁止采信客户端自报值，防止跨租户记忆泄漏。
 
 ## Requirements
 

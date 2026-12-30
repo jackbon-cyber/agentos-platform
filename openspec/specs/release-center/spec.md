@@ -1,7 +1,7 @@
-# release-center Specification
+﻿# release-center Specification
 
 ## Purpose
-TBD - created by archiving change release-center. Update Purpose after archive.
+定义制品版本登记、环境发布、灰度比例、回滚与确定性灰度路由规则：版本不可变、同一环境只有一个生效版本、路由只读且同一主体稳定命中同一版本。
 
 ## Requirements
 

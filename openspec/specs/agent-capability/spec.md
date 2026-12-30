@@ -1,7 +1,7 @@
-# agent-capability Specification
+﻿# agent-capability Specification
 
 ## Purpose
-TBD - created by archiving change agent-capability-bridge. Update Purpose after archive.
+定义本体语义能力桥接的装配规则：能力必须把本体子图以 RAG 优先级注入提示、把本体动作注册为可调用工具，使智能体基于结构化语义上下文工作而不是裸提示词。
 
 ## Requirements
 

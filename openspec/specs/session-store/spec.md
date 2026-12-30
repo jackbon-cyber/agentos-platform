@@ -1,7 +1,7 @@
-# session-store Specification
+﻿# session-store Specification
 
 ## Purpose
-TBD - created by archiving change shared-session-store. Update Purpose after archive.
+定义共享会话存储要求：会话持久化到 PostgreSQL，使任一实例签发的令牌在所有实例可用，登出在所有实例立即生效。
 
 ## Requirements
 

@@ -1,7 +1,7 @@
-# semantic-bridge Specification
+﻿# semantic-bridge Specification
 
 ## Purpose
-TBD - created by archiving change ontology-agent-semantic-bridge. Update Purpose after archive.
+定义语义桥接的上下文构建与权限过滤规则：系统通过本体桥把任务转成可消费的语义子图，且未经授权过滤的对象不得出现在结果中。
 
 ## Requirements
 
