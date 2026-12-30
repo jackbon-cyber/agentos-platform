@@ -26,7 +26,10 @@ public class WebCorsConfiguration implements WebMvcConfigurer {
    * @param allowedOrigins 允许的来源（逗号分隔）
    */
   public WebCorsConfiguration(
-      @Value("${agentos.cors.allowed-origins:http://localhost:5174}")
+      // localhost 与 127.0.0.1 是不同源：本地开发与浏览器 E2E 可能用任一地址打开前端，
+      // 只放行其一时另一地址下所有跨域请求在预检阶段即被拒（页面表现为 Failed to fetch）。
+      @Value(
+              "${agentos.cors.allowed-origins:http://localhost:5174,http://127.0.0.1:5174}")
           String allowedOrigins) {
     this.allowedOrigins = allowedOrigins.split("\\s*,\\s*");
   }

@@ -9,7 +9,7 @@ test('登录→评估实验室运行→灰度路由→集成连通性全流', as
   await page.goto('/');
 
   // 登录（默认 demo-user 已填）
-  await page.getByRole('button', { name: '登录' }).click();
+  await page.getByRole('button', { name: /登\s*录/ }).click();
   await expect(page.getByTestId('workspace-nav')).toBeVisible({ timeout: 30_000 });
 
   // Evaluation Lab：运行评估
@@ -21,14 +21,17 @@ test('登录→评估实验室运行→灰度路由→集成连通性全流', as
   // Release Center：灰度路由只读查询
   await page.getByRole('menuitem', { name: /Release Center/ }).click();
   await page.getByRole('button', { name: /查询路由/ }).click();
-  await expect(page.getByText(/命中版本|RELEASE_VERSION_NOT_FOUND|制品版本不存在/)).toBeVisible({
+  // 错误提示同时渲染可读消息与错误码两个元素，须用 first() 避免 strict mode violation。
+  await expect(
+    page.getByText(/命中版本|RELEASE_VERSION_NOT_FOUND|制品版本不存在/).first(),
+  ).toBeVisible({
     timeout: 30_000,
   });
   await page.screenshot({ path: 'test-results/routing.png' });
 
   // Integration Hub：登记并真实探测健康端点
   await page.getByRole('menuitem', { name: /Integration Hub/ }).click();
-  await page.getByRole('button', { name: /^登 记$/ }).click();
+  await page.getByRole('button', { name: /登\s*记/ }).click();
   await page.getByRole('button', { name: /测试连通性/ }).first().click();
   await expect(page.getByText(/可达|不可达/)).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: 'test-results/integration-hub.png' });

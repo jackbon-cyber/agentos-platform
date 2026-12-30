@@ -31,7 +31,12 @@ public class IntegrationHubService {
   private final HttpClient httpClient;
 
   public IntegrationHubService() {
-    this(HttpClient.newBuilder().connectTimeout(PROBE_TIMEOUT).build());
+    // 连通性探测必须直连目标：开发机/CI 注入的系统代理会让本地/内网目标误报超时；
+    // 需要代理的部署应显式配置，此处不默默继承环境代理。
+    this(HttpClient.newBuilder()
+        .connectTimeout(PROBE_TIMEOUT)
+        .proxy(java.net.ProxySelector.of(null))
+        .build());
   }
 
   IntegrationHubService(HttpClient httpClient) {
