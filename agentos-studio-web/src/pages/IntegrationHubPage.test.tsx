@@ -45,7 +45,7 @@ describe('IntegrationHubPage', () => {
   it('明文密钥被后端拒绝时展示错误码', async () => {
     mockedRegister.mockRejectedValue(Object.assign(new Error('疑似明文密钥'), { code: 'INVALID_REQUEST' }));
     render(<IntegrationHubPage />);
-    await userEvent.click(await screen.findByRole('button', { name: /^登 记$/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /登\s*记/ }));
     await waitFor(() => expect(screen.getByTestId('error-alert')).toBeInTheDocument());
   });
 });

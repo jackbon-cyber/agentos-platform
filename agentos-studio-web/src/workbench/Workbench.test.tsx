@@ -50,14 +50,13 @@ describe('Workbench', () => {
     expect(screen.queryByTestId('workspace-release-center')).not.toBeInTheDocument();
   });
 
-  it('不可用工作区显示原因且不渲染数据表格', async () => {
+  it('已接入工作区渲染真实内容且不显示未接入标记', async () => {
     renderWorkbench();
 
     await userEvent.click(screen.getByRole('menuitem', { name: /Integration Hub/ }));
 
-    expect(await screen.findByTestId('workspace-unavailable')).toBeInTheDocument();
-    // 为何断言没有表格：用示例数据填满界面会让人以为功能已存在。
-    expect(document.querySelector('table')).toBeNull();
+    expect(await screen.findByTestId('workspace-integration-hub')).toBeInTheDocument();
+    expect(screen.queryByText('未接入')).not.toBeInTheDocument();
   });
 
   it('后端可达时页头显示正常', async () => {

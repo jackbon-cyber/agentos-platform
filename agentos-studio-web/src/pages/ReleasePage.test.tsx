@@ -153,8 +153,8 @@ describe('ReleasePage', () => {
     });
     render(<ReleasePage />);
     await userEvent.click(await screen.findByRole('button', { name: /查询路由/ }));
-    await waitFor(() => expect(screen.getByText('V2')).toBeInTheDocument());
-    expect(screen.getByText(/12 \/ 灰度 50%/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/12 \/ 灰度 50%/)).toBeInTheDocument());
+    expect(screen.getAllByText('V2').length).toBeGreaterThan(0);
     expect(mockedRouting).toHaveBeenCalledWith({
       artifactId: 'customer-order',
       environment: 'STAGING',
