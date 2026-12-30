@@ -1,6 +1,9 @@
-# idp-oidc 规格增量
+# idp-oidc Specification
 
-## ADDED Requirements
+## Purpose
+定义 OIDC 模式下的身份来源与令牌验签要求，确保系统只采信已验签的 IdP 令牌身份。
+
+## Requirements
 
 ### Requirement: 身份必须来自已验签的 IdP 令牌
 

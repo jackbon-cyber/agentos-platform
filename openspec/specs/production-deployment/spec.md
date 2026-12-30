@@ -1,6 +1,9 @@
-# production-deployment 规格增量
+# production-deployment Specification
 
-## ADDED Requirements
+## Purpose
+定义生产部署的最小权限与运行时安全基线，包括非 root 运行、只读文件系统与能力丢弃。
+
+## Requirements
 
 ### Requirement: 应用必须以最小权限运行
 

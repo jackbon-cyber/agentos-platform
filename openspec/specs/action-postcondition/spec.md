@@ -1,6 +1,9 @@
-# action-postcondition 规格增量
+# action-postcondition Specification
 
-## ADDED Requirements
+## Purpose
+定义动作执行后的回查验证要求，确保状态判定基于业务系统真实回读而非执行调用返回值。
+
+## Requirements
 
 ### Requirement: 动作执行后必须回查真实业务状态
 
