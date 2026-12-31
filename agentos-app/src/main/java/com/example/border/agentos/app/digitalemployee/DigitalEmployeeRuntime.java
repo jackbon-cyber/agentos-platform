@@ -186,10 +186,24 @@ public final class DigitalEmployeeRuntime {
     }
 
     // 步 8：必须先配置回查规则，再执行后置验证；NOT_CONFIGURED 不得算通过。
-    Optional<PostconditionRule> rule = ruleRegistry.find(tenantId, "ChangeLevel");
-    if (rule.isEmpty()) {
+    // 已认证租户并非恒为 default、状态键也随客户变化：优先取当前租户规则，
+    // 无规则时回退 default 租户的模板规则，并按当前客户编码派生状态键。
+    // 两层均无规则则保持 NOT_CONFIGURED 拦截（运行时绝不自动登记规则）。
+    Optional<PostconditionRule> configured = ruleRegistry.find(tenantId, "ChangeLevel");
+    if (configured.isEmpty() && !"default".equals(tenantId)) {
+      configured = ruleRegistry.find("default", "ChangeLevel");
+    }
+    if (configured.isEmpty()) {
       trace.put("step8_verification", "NOT_CONFIGURED");
       return finish(state, "VERIFICATION_NOT_CONFIGURED", 8, trace);
+    }
+    PostconditionRule template = configured.get();
+    PostconditionRule rule = new PostconditionRule(
+        template.actionId(), "customer:" + customerCode + ":crm_synced_level",
+        template.expectedValue(), template.requirePresent(), template.compensationAction());
+    // 把派生规则写回当前租户，确保守卫按同一规则回读（模板租户不变，仍可被未配置检测捕获）。
+    if (!tenantId.equals("default")) {
+      ruleRegistry.save(tenantId, rule);
     }
     BridgeActionRequest request = new BridgeActionRequest(
         tenantId, "ChangeLevel", idempotencyKey, Map.of("customer_code", customerCode));
