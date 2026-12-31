@@ -26,12 +26,12 @@
 
 #### Scenario: 已有后端支持的工作区
 
-- **WHEN** 打开 Release Center
-- **THEN** MUST 展示来自真实端点的版本与发布记录
+- **WHEN** 打开 Release Center、Integration Hub 或 Evaluation Lab
+- **THEN** MUST 展示来自真实端点的版本、连接器或评估运行记录
 
 #### Scenario: 缺少后端支持的工作区
 
-- **WHEN** 打开 Integration Hub 或 Evaluation Lab
+- **WHEN** 打开后端未提供端点的工作区
 - **THEN** MUST 显示不可用提示与原因
 - **AND** MUST NOT 渲染任何示例数据表格
 

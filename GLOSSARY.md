@@ -34,6 +34,12 @@
 | 制品版本 | Artifact Version | 制品的一次不可变快照，已发布版本不得就地修改。 |
 | 后置校验 | Postcondition Verification | 执行后回查目标系统确认副作用真实存在，而不是只看 HTTP 200。 |
 | 回查规则 | Presence Check | 注入给 `ResultVerifier` 的谓词，定义“怎样算业务上真的成功”。 |
+| Markdown-first 知识底座 | Markdown-first Knowledge Base | 以版本化 Markdown 文件与 YAML frontmatter 为知识源，配合 `AGENTS.md`/`index.md` 导航，按任务按需加载上下文的知识工程底座。 |
+| Frontmatter 元数据 | Frontmatter Metadata | Markdown 文件头部的 YAML 元数据块，承载页面类型、来源、版本、生效范围与权限标签，供摄入与校验器消费。 |
+| 客户域本体包 | Customer Domain Ontology Pack | 独立于边检域的本体内容目录，定义 Customer/Order/Contract/Product 对象、VIP 规则 Function 与 ChangeLevel Action，由配置切换激活。 |
+| 组合根 | Composition Root | 唯一对外暴露入口并负责装配各层桥接与运行期驱动的服务；本方案中为 `agentos-platform`。 |
+| 数字员工岗位包 | Digital Employee Role Pack | 岗位化配置单元，聚合职责、知识、Skill、工具、权限、流程与 L1–L3 自主等级，按岗位复用同一六层底座。 |
+| 自主等级 | Autonomy Level (L1–L3) | 数字员工在人工监督下可执行任务的授权梯度：L1 建议、L2 审批后执行、L3 在既定边界内自主执行并接受事后审计。 |
 | OIDC | OpenID Connect | 基于 OAuth2 的身份协议；本项目校验签名的 id_token 并从 claims 取租户与角色。 |
 | 声明 | Claim | id_token 中的身份信息键值对（如 `sub`、`tenant_id`、`roles`）。 |
 
