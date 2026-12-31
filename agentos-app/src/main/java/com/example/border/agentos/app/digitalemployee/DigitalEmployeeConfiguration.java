@@ -111,14 +111,19 @@ public class DigitalEmployeeConfiguration {
       BusinessStateWriter stateWriter,
       PostconditionRuleRegistry ruleRegistry,
       ActionCompensator compensator,
-      C001ActionExecutor actionExecutor) {
+      C001ActionExecutor actionExecutor,
+      io.github.itaudio.agentplatform.spi.planning.Planner planner,
+      RolePackCatalog rolePackCatalog) {
     String defaultTenant = "default";
     ruleRegistry.save(defaultTenant, new com.example.border.agentos.spi.postcondition.PostconditionRule(
         "ChangeLevel", "customer:C001" + CRM_STATE_KEY_SUFFIX, "VIP",
         true, COMPENSATION_ACTION));
     ActionPostconditionGuard guard =
         new ActionPostconditionGuard(ruleRegistry, stateReader, compensator);
+    // P1：规划走语义 Planner，默认启用客户 VIP 运营岗（L2：审批跟随资格判定，与阶段1行为一致）。
+    DigitalEmployeeRolePack defaultPack = rolePackCatalog
+        .find(RolePackCatalog.CUSTOMER_VIP_OPERATOR).orElse(null);
     return new DigitalEmployeeRuntime(wikiBridge, taskStore, stateReader, stateWriter,
-        ruleRegistry, guard, actionExecutor);
+        ruleRegistry, guard, actionExecutor, planner, rolePackCatalog, defaultPack);
   }
 }

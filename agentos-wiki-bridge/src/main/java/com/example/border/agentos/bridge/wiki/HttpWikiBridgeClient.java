@@ -71,6 +71,15 @@ public final class HttpWikiBridgeClient implements WikiBridgeClient {
     return response.getBody() == null ? List.of() : response.getBody();
   }
 
+  @Override
+  public Map<String, Object> lintDocuments(String tenantId, List<String> documents) {
+    ResponseEntity<Map<String, Object>> response = rest.exchange(
+        baseUri + "/api/markdown-first/lint",
+        HttpMethod.POST, new HttpEntity<>(Map.of("documents", documents), headers(tenantId)),
+        new ParameterizedTypeReference<>() {});
+    return response.getBody() == null ? Map.of("passed", false, "findings", List.of()) : response.getBody();
+  }
+
   private HttpHeaders headers(String tenantId) {
     HttpHeaders headers = new HttpHeaders();
     headers.setContentType(MediaType.APPLICATION_JSON);

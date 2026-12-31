@@ -10,6 +10,8 @@ import com.example.border.agentos.bridge.wiki.WikiBridgeClient;
 import com.example.border.agentos.spi.dto.BridgeActionRequest;
 import com.example.border.agentos.spi.postcondition.PostconditionRule;
 import com.example.border.agentos.spi.postcondition.PostconditionVerdict;
+import io.github.itaudio.agentplatform.spi.planning.ExecutionPlan;
+import io.github.itaudio.agentplatform.spi.planning.Planner;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +44,9 @@ public final class DigitalEmployeeRuntime {
   private final PostconditionRuleRegistry ruleRegistry;
   private final ActionPostconditionGuard postconditionGuard;
   private final C001ActionExecutor actionExecutor;
+  private final Planner planner;
+  private final RolePackCatalog rolePackCatalog;
+  private final DigitalEmployeeRolePack rolePack;
 
   /**
    * 构造运行时。
@@ -61,6 +66,28 @@ public final class DigitalEmployeeRuntime {
       PostconditionRuleRegistry ruleRegistry,
       ActionPostconditionGuard postconditionGuard,
       C001ActionExecutor actionExecutor) {
+    this(wikiBridge, taskStore, stateReader, stateWriter, ruleRegistry, postconditionGuard,
+        actionExecutor, new SemanticPlanner(), new RolePackCatalog(), null);
+  }
+
+  /**
+   * 构造运行时（P1：语义规划 + 岗位包门禁）。
+   *
+   * @param planner 规划端口（为空回退语义规划器）
+   * @param rolePackCatalog 岗位包目录（为空回退默认目录）
+   * @param rolePack 默认岗位包（为空则不启用岗位门禁，保持阶段 1 行为）
+   */
+  public DigitalEmployeeRuntime(
+      WikiBridgeClient wikiBridge,
+      DigitalEmployeeTaskStore taskStore,
+      BusinessStateReader stateReader,
+      BusinessStateWriter stateWriter,
+      PostconditionRuleRegistry ruleRegistry,
+      ActionPostconditionGuard postconditionGuard,
+      C001ActionExecutor actionExecutor,
+      Planner planner,
+      RolePackCatalog rolePackCatalog,
+      DigitalEmployeeRolePack rolePack) {
     this.wikiBridge = wikiBridge;
     this.taskStore = taskStore;
     this.stateReader = stateReader;
@@ -68,7 +95,16 @@ public final class DigitalEmployeeRuntime {
     this.ruleRegistry = ruleRegistry;
     this.postconditionGuard = postconditionGuard;
     this.actionExecutor = actionExecutor;
+    this.planner = planner == null ? new SemanticPlanner() : planner;
+    this.rolePackCatalog = rolePackCatalog == null ? new RolePackCatalog() : rolePackCatalog;
+    this.rolePack = rolePack;
   }
+
+  /** 当前规划器。 @return planner */
+  public Planner planner() { return planner; }
+
+  /** 岗位包目录。 @return catalog */
+  public RolePackCatalog rolePackCatalog() { return rolePackCatalog; }
 
   /**
    * 执行或续跑一次 C001 VIP 升级任务。
@@ -107,11 +143,21 @@ public final class DigitalEmployeeRuntime {
       return finish(state, "REJECTED_INSUFFICIENT", 3, trace);
     }
 
-    // 步 4：规划动作链。
-    trace.put("step4_plan", List.of("checkApproval", "ChangeLevel", "crmSync", "readback"));
-    boolean approvalRequired = Boolean.TRUE.equals(eligibility.get("approvalRequired"));
+    // 步 4：经 Planner 端口规划动作链（P1 语义规划；未知目标回退模板计划）。
+    ExecutionPlan plan = planner.plan(new Planner.PlanRequest(
+        tenantId, taskId, idempotencyKey,
+        "VIP upgrade for customer " + customerCode, List.of()));
+    trace.put("step4_plan", plan.stepIds());
+    trace.put("step4_plan_id", plan.planId());
+    boolean eligibilityApproval = Boolean.TRUE.equals(eligibility.get("approvalRequired"));
 
-    // 步 5：权限与审批门禁；未获审批时落检查点并暂停。
+    // 步 5：岗位包权限 + 自主等级审批门禁；未获审批时落检查点并暂停。
+    if (rolePack != null && !rolePack.authorizes("ChangeLevel")) {
+      trace.put("step5_approval", "DENIED_ROLE_PACK");
+      return finish(state, "REJECTED_ROLE_PACK", 5, trace, "岗位包未授权 ChangeLevel");
+    }
+    boolean approvalRequired = rolePack != null
+        ? rolePack.requiresApproval(eligibilityApproval) : eligibilityApproval;
     if (approvalRequired && !approvalGranted) {
       trace.put("step5_approval", "WAITING_APPROVAL");
       taskStore.checkpoint(state, "WAITING_APPROVAL", 5, "approval-required", null, null);
