@@ -7,6 +7,7 @@ import com.example.border.agentos.app.security.TenantResolver;
 import com.example.border.agentos.app.security.oidc.ClaimMapper;
 import com.example.border.agentos.app.security.oidc.DemoIdpAuthenticator;
 import com.example.border.agentos.app.security.oidc.IdpAuthenticator;
+import com.example.border.agentos.app.security.oidc.IdentityConvergenceService;
 import com.example.border.agentos.app.security.oidc.JwksHttpKeySource;
 import com.example.border.agentos.app.security.oidc.JwksKeySource;
 import com.example.border.agentos.app.security.oidc.OidcIdpAuthenticator;
@@ -120,6 +121,21 @@ public class SecurityConfiguration {
         java.util.Map.of(
             DEMO_USER,
             new ClaimMapper.MappedIdentity(DEMO_USER, DEMO_WORKSPACE, DEMO_ROLE)));
+  }
+
+  /**
+   * IdP 收敛状态服务（只报告，不改认证行为）。
+   *
+   * @param authenticator 既有 IdP 认证端口
+   * @param productionMode 是否生产模式口径（agentos.auth.production）
+   * @return 收敛服务
+   */
+  @Bean
+  public IdentityConvergenceService identityConvergenceService(
+      IdpAuthenticator authenticator,
+      @org.springframework.beans.factory.annotation.Value("${agentos.auth.production:false}")
+          boolean productionMode) {
+    return new IdentityConvergenceService(authenticator, productionMode);
   }
 
   /**

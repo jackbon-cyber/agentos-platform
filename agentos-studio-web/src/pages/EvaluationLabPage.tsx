@@ -1,9 +1,9 @@
 // d:\myproject\agentos-platform\agentos-studio-web\src\pages\EvaluationLabPage.tsx
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, Input, Space, Table, Tag, Typography } from 'antd';
-import { listEvalRuns, runEvaluation } from '../api/client';
+import { getEvaluationDashboard, listEvalRuns, runEvaluation } from '../api/client';
 import { ErrorAlert } from '../components/ErrorAlert';
-import type { EvalRunRecord, EvalSampleResult } from '../api/types';
+import type { EvalRunRecord, EvalSampleResult, EvaluationDashboard } from '../api/types';
 
 const { Text } = Typography;
 
@@ -18,6 +18,7 @@ export function EvaluationLabPage() {
   const [expectedKeyword, setExpectedKeyword] = useState('');
   const [current, setCurrent] = useState<EvalRunRecord | undefined>(undefined);
   const [history, setHistory] = useState<EvalRunRecord[]>([]);
+  const [dashboard, setDashboard] = useState<EvaluationDashboard | undefined>(undefined);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -26,6 +27,11 @@ export function EvaluationLabPage() {
       setHistory(await listEvalRuns());
     } catch {
       // 历史加载失败不阻塞本次运行；错误在运行提交时统一提示。
+    }
+    try {
+      setDashboard(await getEvaluationDashboard());
+    } catch {
+      // 看板加载失败不阻塞评估运行；后端聚合，失败时仅不展示汇总。
     }
   }, []);
 
@@ -58,6 +64,29 @@ export function EvaluationLabPage() {
 
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
+      {dashboard ? (
+        <Card title="统一评估看板（本租户）" data-testid="eval-dashboard">
+          <Space wrap>
+            <Text>评估运行：{dashboard.evalRunCount}</Text>
+            <Text>
+              通过率：{(dashboard.passRate * 100).toFixed(1)}%（{dashboard.passedSamples}/
+              {dashboard.totalSamples}）
+            </Text>
+            <Text>
+              遥测：
+              {Object.entries(dashboard.telemetryByType)
+                .map(([type, count]) => `${type}=${count}`)
+                .join('，') || '无'}
+            </Text>
+            <Text>
+              当前发布：
+              {dashboard.currentVersion
+                ? `${dashboard.currentVersion}，灰度 ${dashboard.currentCanaryPercent}%`
+                : '未指定制品'}
+            </Text>
+          </Space>
+        </Card>
+      ) : null}
       <Card title="Evaluation Lab">
         <Space wrap>
           <Input

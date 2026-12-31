@@ -23,6 +23,12 @@ agentos:
       token: ${AGENTOS_APPROVALS_REMOTE_TOKEN:}
       tenant: ${AGENTOS_APPROVALS_REMOTE_TENANT:default}
       category: ${AGENTOS_APPROVALS_REMOTE_CATEGORY:gate}
+  # 评估运行存储：jdbc（默认，重启不丢）/ memory（仅测试与本地演示）。
+  evallab:
+    store: ${AGENTOS_EVAL_STORE:jdbc}
+  auth:
+    # 生产模式口径：仅与 IdP 强校验同时成立时，身份状态才报告 productionReady。
+    production: ${AGENTOS_AUTH_PRODUCTION:false}
   idp:
     # demo：不校验 IdP 令牌，仅用于本地运行；oidc：必须校验签名与声明。
     # 为什么不默认 oidc：本地与测试没有 IdP，但默认 demo 的前提是

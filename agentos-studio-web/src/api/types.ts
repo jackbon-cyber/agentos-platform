@@ -190,6 +190,18 @@ export interface EvalRunRecord {
   storageMode: string;
 }
 
+/** 统一评估看板（后端聚合，前端只展示）。 */
+export interface EvaluationDashboard {
+  tenantId: string;
+  evalRunCount: number;
+  totalSamples: number;
+  passedSamples: number;
+  passRate: number;
+  telemetryByType: Record<string, number>;
+  currentVersion: string | null;
+  currentCanaryPercent: number | null;
+}
+
 /** FDE 现场画像。 */
 export interface SiteProfile {
   siteId: string;

@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Evaluation Lab 服务：经桥接链真实产出后按期望关键词规则判定。
@@ -25,13 +24,25 @@ public class EvalLabService {
   public static final String STORAGE_MODE = "in-memory";
 
   private final OntologyContextAdapter contextAdapter;
-  private final Map<String, EvalRunRecord> runsById = new ConcurrentHashMap<>(16);
+  private final EvalRunStore store;
 
+  /** 旧构造（测试/本地内存存储）；向后兼容保留。 */
   public EvalLabService(OntologyContextAdapter contextAdapter) {
-    if (contextAdapter == null) {
-      throw new IllegalArgumentException("上下文适配器不能为空");
+    this(contextAdapter, new InMemoryEvalRunStore());
+  }
+
+  /**
+   * 新构造：注入存储端口。
+   *
+   * @param contextAdapter 桥接上下文适配器
+   * @param store 评估运行存储
+   */
+  public EvalLabService(OntologyContextAdapter contextAdapter, EvalRunStore store) {
+    if (contextAdapter == null || store == null) {
+      throw new IllegalArgumentException("上下文适配器与存储端口不能为空");
     }
     this.contextAdapter = contextAdapter;
+    this.store = store;
   }
 
   /** 评估样本。 */
@@ -87,8 +98,8 @@ public class EvalLabService {
     long passed = results.stream().filter(EvalSampleResult::passed).count();
     EvalRunRecord record = new EvalRunRecord(
         UUID.randomUUID().toString(), tenantId, Instant.now(),
-        results.size(), (int) passed, results, STORAGE_MODE);
-    runsById.put(record.runId(), record);
+        results.size(), (int) passed, results, store.mode());
+    store.save(tenantId == null ? "" : tenantId, record);
     return record;
   }
 
@@ -131,20 +142,13 @@ public class EvalLabService {
 
   /** 按租户列出运行记录（最新在前由存储顺序保证：按创建时间倒序）。 */
   public List<EvalRunRecord> list(String tenantId) {
-    String t = tenantId == null ? "" : tenantId;
-    return runsById.values().stream()
-        .filter(r -> t.equals(r.tenantId()))
-        .sorted((a, b) -> b.createdAt().compareTo(a.createdAt()))
-        .toList();
+    return store.list(tenantId == null ? "" : tenantId);
   }
 
   /** 按租户取详情；跨租户或不存在统一 404，避免存在性探测。 */
   public EvalRunRecord get(String tenantId, String runId) {
-    EvalRunRecord record = runId == null ? null : runsById.get(runId);
-    String t = tenantId == null ? "" : tenantId;
-    if (record == null || !t.equals(record.tenantId())) {
-      throw new BridgeException(AgentOsErrorCode.RESOURCE_NOT_FOUND, "评估运行不存在: " + runId);
-    }
-    return record;
+    return store.get(tenantId == null ? "" : tenantId, runId)
+        .orElseThrow(() -> new BridgeException(
+            AgentOsErrorCode.RESOURCE_NOT_FOUND, "评估运行不存在: " + runId));
   }
 }

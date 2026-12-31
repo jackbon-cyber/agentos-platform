@@ -3,6 +3,7 @@ package com.example.border.agentos.app.web;
 
 import com.example.border.agentos.app.release.ReleaseAuditRecorder;
 import com.example.border.agentos.app.security.SessionTenantFilter;
+import com.example.border.agentos.release.CanaryPromotionService;
 import com.example.border.agentos.release.CanaryRouter;
 import com.example.border.agentos.release.CanaryRouting;
 import com.example.border.agentos.release.ReleaseRepository;
@@ -155,6 +156,26 @@ public class ReleaseController {
     return ResponseEntity.ok(
         new CanaryRouter(new ReleaseService(repository, "query"))
             .route(artifactId, environment, tenantId, subjectKey));
+  }
+
+  /**
+   * 灰度晋升：把当前生效版本灰度比例单调提升到目标值（追加发布记录，带审计）。
+   *
+   * @param artifactId 制品标识
+   * @param environment 环境
+   * @param targetPercent 目标百分比（须大于当前值且 ≤100）
+   * @param servletRequest 当前请求（取操作者）
+   * @return 新的生效发布记录
+   */
+  @PostMapping("/promote")
+  public ResponseEntity<ReleaseRecord> promote(
+      @RequestParam String artifactId,
+      @RequestParam ReleaseEnvironment environment,
+      @RequestParam int targetPercent,
+      HttpServletRequest servletRequest) {
+    return ResponseEntity.ok(
+        new CanaryPromotionService(service(servletRequest))
+            .promote(artifactId, environment, targetPercent));
   }
 
   private ReleaseService service(HttpServletRequest request) {

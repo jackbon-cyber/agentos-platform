@@ -59,7 +59,8 @@ spec:
             - |
               set -e
               for script in V1__agentos_schema.sql V2__session.sql V3__skill.sql \
-                            V4__audit.sql V5__release.sql V6__action_postcondition.sql; do
+                            V4__audit.sql V5__release.sql V6__action_postcondition.sql \
+                            V7__digital_employee_task.sql V8__eval_run.sql; do
                 echo "applying ${script}"
                 psql -v ON_ERROR_STOP=1 -f "/migrations/${script}"
               done

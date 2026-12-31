@@ -25,6 +25,8 @@ configMapGenerator:
       - migrations/V4__audit.sql
       - migrations/V5__release.sql
       - migrations/V6__action_postcondition.sql
+      - migrations/V7__digital_employee_task.sql
+      - migrations/V8__eval_run.sql
     options:
       # 固定名字：Job 通过名字引用它，哈希后缀会让引用失效。
       disableNameSuffixHash: true

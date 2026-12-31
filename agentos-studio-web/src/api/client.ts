@@ -11,6 +11,7 @@ import type {
   ErrorResponse,
   EvalRunRecord,
   EvalSample,
+  EvaluationDashboard,
   HealthStatus,
   McpResponse,
   PostconditionRule,
@@ -353,6 +354,18 @@ export function runEvaluation(samples: EvalSample[]): Promise<EvalRunRecord> {
 /** 列出本租户评估运行记录。 */
 export function listEvalRuns(): Promise<EvalRunRecord[]> {
   return getJson<EvalRunRecord[]>('/api/agentos/eval-lab/runs');
+}
+
+/** 统一评估看板（评估汇总 + 遥测计数 + 当前发布/灰度）。 */
+export function getEvaluationDashboard(
+  artifactId?: string,
+  environment?: string,
+): Promise<EvaluationDashboard> {
+  const params = new URLSearchParams();
+  if (artifactId) params.set('artifactId', artifactId);
+  if (environment) params.set('environment', environment);
+  const suffix = params.toString() ? `?${params.toString()}` : '';
+  return getJson<EvaluationDashboard>(`/api/agentos/evaluation/dashboard${suffix}`);
 }
 
 /** 登记/幂等更新 FDE 现场画像。 */

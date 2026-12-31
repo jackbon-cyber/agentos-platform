@@ -114,7 +114,7 @@ class Phase4And5EndToEndTest {
         Map.of("sampleId", "s1", "workspaceId", "ws-a", "task", "查询高风险客户订单",
             "parameters", Map.of()))));
     assertThat(eval.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(eval.getBody()).containsEntry("total", 1).containsEntry("storageMode", "in-memory");
+    assertThat(eval.getBody()).containsEntry("total", 1).containsEntry("storageMode", "jdbc");
     String runId = (String) eval.getBody().get("runId");
     assertThat(get("/api/agentos/eval-lab/runs/" + runId).getStatusCode()).isEqualTo(HttpStatus.OK);
 
