@@ -1,0 +1,31 @@
+# d:\myproject\agentos-platform\deploy\release-manifest.yaml
+# 跨仓配套版本清单：同组 ref 配套测试，整组升、整组测。
+branch: feature/enterprise-ai-composition
+stage: P0
+composition-root: agentos-platform
+
+repositories:
+  - name: agentos-platform
+    ref: 1bf73ed0e260a23f817fcf1b31b4d11fb3666c26
+    dockerfile: deploy/docker/Dockerfile.backend
+    context: agentos-platform
+    role: 组合根 / DigitalEmployeeRuntime / 桥接 / 控制面
+  - name: wiki-service
+    ref: a48ce109b358ddecf157ecc0b5aa1b307181b818
+    dockerfile: Dockerfile
+    context: wiki-service
+    role: 第①②层 Markdown-first + LLM Wiki
+  - name: ontology-platform
+    ref: d862fbedbef8a38b3f03aac0bb6dfceb81d264ae
+    dockerfile: platform-app/Dockerfile
+    context: ontology-platform
+    role: 第③层 Ontology 引擎 + 客户 VIP 域包
+  - name: agent-platform
+    ref: 75e4a6450da6d1c0ba2e8889be3d56ba4b550933
+    dockerfile: agent-platform-server/Dockerfile
+    context: agent-platform
+    role: 第④⑤层内核（阶段 1 未改，沿用已验证 main）
+
+excluded:
+  - name: multi-agent-platform
+    reason: 35 个未提交 GraphHarness 文件属于其他进程的在途工作，阶段 3 单独裁决

@@ -1,0 +1,89 @@
+# d:\myproject\agentos-platform\deploy\docker-compose.yml
+# 企业 AI 六层组合全栈部署：单一 stack、一份 .env、服务名寻址。
+# 使用方式：cp .env.example .env 并替换密钥后 docker compose -f deploy/docker-compose.yml up -d
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-agentos}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-agentos}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - agentos-pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  wiki-service:
+    build:
+      context: ../../wiki-service
+      dockerfile: Dockerfile
+    environment:
+      WIKI_SIGNING_KEY: ${WIKI_SIGNING_KEY}
+      ONTOLOGY_ACTIVE_DOMAIN: ${ONTOLOGY_ACTIVE_DOMAIN:-customer-vip}
+      WIKI_COMPILER_MODE: deterministic
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ontology-platform:
+    build:
+      context: ../../ontology-platform/platform-app
+      dockerfile: Dockerfile
+    environment:
+      SERVER_PORT: 8080
+      ONTOLOGY_PRODUCTION_ENABLED: ${ONTOLOGY_PRODUCTION_ENABLED:-true}
+      ONTOLOGY_ACTIVE_DOMAIN: ${ONTOLOGY_ACTIVE_DOMAIN:-customer-vip}
+      ONTOLOGY_SIGNING_KEY: ${ONTOLOGY_SIGNING_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  agent-platform:
+    build:
+      context: ../../agent-platform
+      dockerfile: agent-platform-server/Dockerfile
+    environment:
+      SERVER_PORT: 8083
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  agentos-app:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.backend
+    environment:
+      SERVER_PORT: 8082
+      AGENTOS_DB_HOST: ${AGENTOS_DB_HOST:-postgres}
+      AGENTOS_DB_PORT: ${AGENTOS_DB_PORT:-5432}
+      AGENTOS_DB_NAME: ${AGENTOS_DB_NAME:-agentos}
+      AGENTOS_DB_USER: ${AGENTOS_DB_USER:-agentos_app}
+      AGENTOS_DB_PASSWORD: ${AGENTOS_DB_PASSWORD}
+      AGENTOS_IDP_MODE: ${AGENTOS_IDP_MODE:-demo}
+      AGENTOS_DIGITAL_EMPLOYEE_ENABLED: ${AGENTOS_DIGITAL_EMPLOYEE_ENABLED:-true}
+      AGENTOS_WIKI_BASE_URI: http://wiki-service:8081
+      AGENTOS_WIKI_SIGNING_KEY: ${AGENTOS_WIKI_SIGNING_KEY}
+      AGENTOS_ONTOLOGY_BASE_URI: http://ontology-platform:8080
+      AGENTOS_ONTOLOGY_SIGNING_KEY: ${AGENTOS_ONTOLOGY_SIGNING_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      wiki-service:
+        condition: service_started
+      ontology-platform:
+        condition: service_started
+
+volumes:
+  agentos-pgdata:

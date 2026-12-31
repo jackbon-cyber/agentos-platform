@@ -34,6 +34,10 @@
     </dependency>
     <dependency>
       <groupId>com.example.border</groupId>
+      <artifactId>agentos-wiki-bridge</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.example.border</groupId>
       <artifactId>platform-security</artifactId>
     </dependency>
     <dependency>
