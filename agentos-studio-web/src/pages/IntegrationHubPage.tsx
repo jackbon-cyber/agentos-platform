@@ -26,6 +26,7 @@ export function IntegrationHubPage() {
   const [probes, setProbes] = useState<Record<string, ProbeResult>>({});
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [registering, setRegistering] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -45,7 +46,7 @@ export function IntegrationHubPage() {
   }, [refresh]);
 
   async function register() {
-    setLoading(true);
+    setRegistering(true);
     setError(null);
     try {
       await registerConnector({ connectorId, kind, baseUri, credentialRef });
@@ -54,7 +55,7 @@ export function IntegrationHubPage() {
       const known = caught as { code?: string; message?: string };
       setError({ code: known.code ?? 'UNKNOWN', message: known.message ?? '请求失败' });
     } finally {
-      setLoading(false);
+      setRegistering(false);
     }
   }
 
@@ -112,7 +113,7 @@ export function IntegrationHubPage() {
             onChange={(event) => setCredentialRef(event.target.value)}
             style={{ width: 280 }}
           />
-          <Button type="primary" loading={loading} onClick={() => void register()}>
+          <Button type="primary" loading={registering} onClick={() => void register()}>
             登记
           </Button>
         </Space>

@@ -31,7 +31,9 @@ test('登录→评估实验室运行→灰度路由→集成连通性全流', as
 
   // Integration Hub：登记并真实探测健康端点
   await page.getByRole('menuitem', { name: /Integration Hub/ }).click();
-  await page.getByRole('button', { name: /登\s*记/ }).click();
+  const registerButton = page.getByRole('button', { name: /登\s*记/ });
+  await expect(registerButton).toBeEnabled();
+  await registerButton.click();
   await page.getByRole('button', { name: /测试连通性/ }).first().click();
   await expect(page.getByText(/可达|不可达/)).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: 'test-results/integration-hub.png' });
