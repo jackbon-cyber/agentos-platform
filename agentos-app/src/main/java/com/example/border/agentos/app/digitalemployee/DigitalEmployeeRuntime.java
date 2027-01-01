@@ -34,8 +34,21 @@ public final class DigitalEmployeeRuntime {
   /** 默认知识主题。 */
   public static final String VIP_TOPIC = "vip-upgrade";
 
-  /** 默认知识文档集合。 */
-  private static final List<String> KNOWLEDGE_DOCUMENTS = List.of();
+  /** 默认知识文档集合：真实 VIP 资格规则（frontmatter topics=vip-upgrade，Wiki 按主题加载）。 */
+  private static final List<String> KNOWLEDGE_DOCUMENTS = List.of(
+      "---\n"
+          + "id: vip-eligibility-rules\n"
+          + "title: VIP 升级资格规则\n"
+          + "type: rule\n"
+          + "owner: customer-vip-ops\n"
+          + "topics:\n"
+          + "- vip-upgrade\n"
+          + "links:\n"
+          + "- vip-approval-policy\n"
+          + "---\n"
+          + "# VIP 升级资格规则\n\n"
+          + "年订单金额达到 100000 且无重大未决违约可升级 VIP；"
+          + "战略客户或年订单金额超过 500000 需经人工审批。\n");
 
   private final WikiBridgeClient wikiBridge;
   private final DigitalEmployeeTaskStore taskStore;
@@ -165,23 +178,24 @@ public final class DigitalEmployeeRuntime {
     }
     trace.put("step5_approval", approvalRequired ? "APPROVED" : "NOT_REQUIRED");
 
-    // 步 6-7：执行 ChangeLevel 并同步 CRM 桩；检查点保证续跑不重复执行。
+    // 步 6-7：执行 ChangeLevel 并同步 CRM；检查点保证续跑不重复执行。
+    // 严格校验：business_state 的值必须来自对 Ontology CRM 的独立回读，
+    // 不得直接取动作返回值自写自证（动作成功 != 下游状态正确）。
+    String stateKey = "customer:" + customerCode + ":crm_synced_level";
     if (state.checkpointStep() < 6) {
       Map<String, Object> actionResult = actionExecutor.executeChangeLevel(
-          tenantId, customerCode, idempotencyKey, approvalRequired, approvalGranted);
+          tenantId, customerCode, idempotencyKey, approvalRequired, approvalGranted,
+          simulateVerificationFailure);
       trace.put("step6_7_action", actionResult);
-      String syncedLevel = String.valueOf(actionResult.getOrDefault("crmSyncedLevel", ""));
-      // 把外部系统同步结果明确回写到 business_state，供后置守卫回读。
-      stateWriter.write(tenantId,
-          "customer:" + customerCode + ":crm_synced_level",
-          simulateVerificationFailure ? "STANDARD" : syncedLevel);
+      Optional<String> readBack = actionExecutor.readCrmSyncedLevel(tenantId, customerCode);
+      trace.put("step7_crm_readback", readBack.orElse(""));
+      readBack.ifPresent(level -> stateWriter.write(tenantId, stateKey, level));
       taskStore.checkpoint(state, "ACTION_EXECUTED", 7, null, null, null);
     } else {
       trace.put("step6_7_action", Map.of("status", "RESUMED_FROM_CHECKPOINT"));
-      // 续跑时动作已在前一次检查点完成，仍需确保业务状态回读面是最新同步值。
-      stateWriter.write(tenantId,
-          "customer:" + customerCode + ":crm_synced_level",
-          simulateVerificationFailure ? "STANDARD" : DigitalEmployeeRuntime.VIP_LEVEL);
+      Optional<String> readBack = actionExecutor.readCrmSyncedLevel(tenantId, customerCode);
+      trace.put("step7_crm_readback", readBack.orElse(""));
+      readBack.ifPresent(level -> stateWriter.write(tenantId, stateKey, level));
       taskStore.checkpoint(state, "ACTION_EXECUTED", 7, null, null, null);
     }
 

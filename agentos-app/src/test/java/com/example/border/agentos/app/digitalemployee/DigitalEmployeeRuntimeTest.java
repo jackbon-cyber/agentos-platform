@@ -32,6 +32,7 @@ class DigitalEmployeeRuntimeTest {
   private InMemoryRuleRegistry ruleRegistry;
   private DigitalEmployeeRuntime runtime;
   private boolean actionExecuted;
+  private String crmSyncedLevel;
 
   @BeforeEach
   void setUp() {
@@ -61,11 +62,26 @@ class DigitalEmployeeRuntimeTest {
       public Map<String, Object> executeChangeLevel(
           String tenantId, String customerCode, String idempotencyKey,
           boolean approvalRequired, boolean approvalGranted) {
+        return executeChangeLevel(tenantId, customerCode, idempotencyKey,
+            approvalRequired, approvalGranted, false);
+      }
+
+      @Override
+      public Map<String, Object> executeChangeLevel(
+          String tenantId, String customerCode, String idempotencyKey,
+          boolean approvalRequired, boolean approvalGranted, boolean simulateCrmDesync) {
         if (actionExecuted) {
           return Map.of("status", "DUPLICATE", "crmSyncedLevel", "VIP");
         }
         actionExecuted = true;
-        return Map.of("status", "SUCCEEDED", "crmSyncedLevel", "VIP");
+        // 独立 CRM 状态：动作返回值与 CRM 实际写入可不一致（desync 时写错等级）。
+        crmSyncedLevel = simulateCrmDesync ? "STANDARD" : "VIP";
+        return Map.of("status", "SUCCEEDED", "crmSyncedLevel", crmSyncedLevel);
+      }
+
+      @Override
+      public Optional<String> readCrmSyncedLevel(String tenantId, String customerCode) {
+        return Optional.ofNullable(crmSyncedLevel);
       }
     };
     runtime = new DigitalEmployeeRuntime(wiki, taskStore, state, state, ruleRegistry,
@@ -109,6 +125,8 @@ class DigitalEmployeeRuntimeTest {
   @DisplayName("分支三：步 7 中断后按检查点与幂等键续跑，动作只执行一次")
   void resumesFromCheckpointWithoutDuplicateAction() {
     Map<String, Object> attributes = eligibleAttributes(false);
+    // 模拟中断前动作已执行且 CRM 已同步：续跑只独立回读、不再执行动作。
+    crmSyncedLevel = "VIP";
     var stateBefore = taskStore.create(TENANT, TASK_ID, "C001", IDEM_KEY);
     taskStore.checkpoint(stateBefore, "ACTION_EXECUTED", 7, null, null, null);
     Map<String, Object> resumed = runtime.execute(TENANT, TASK_ID, "C001", IDEM_KEY,

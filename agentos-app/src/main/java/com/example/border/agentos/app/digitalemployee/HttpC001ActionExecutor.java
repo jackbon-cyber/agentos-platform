@@ -3,6 +3,7 @@ package com.example.border.agentos.app.digitalemployee;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -60,6 +61,14 @@ public final class HttpC001ActionExecutor implements C001ActionExecutor {
   public Map<String, Object> executeChangeLevel(
       String tenantId, String customerCode, String idempotencyKey,
       boolean approvalRequired, boolean approvalGranted) {
+    return executeChangeLevel(tenantId, customerCode, idempotencyKey,
+        approvalRequired, approvalGranted, false);
+  }
+
+  @Override
+  public Map<String, Object> executeChangeLevel(
+      String tenantId, String customerCode, String idempotencyKey,
+      boolean approvalRequired, boolean approvalGranted, boolean simulateCrmDesync) {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("tenant_id", tenantId);
     body.put("action_id", "ChangeLevel");
@@ -68,7 +77,29 @@ public final class HttpC001ActionExecutor implements C001ActionExecutor {
     body.put("idempotency_key", idempotencyKey);
     body.put("approval_required", approvalRequired);
     body.put("approval_granted", approvalGranted);
+    body.put("simulate_crm_desync", simulateCrmDesync);
     return post("/api/customer-vip/change-level", tenantId, body);
+  }
+
+  @Override
+  public Optional<String> readCrmSyncedLevel(String tenantId, String customerCode) {
+    Map<String, Object> body = rest.exchange(
+        baseUri + "/api/customer-vip/crm-state?customerCode=" + java.net.URLEncoder.encode(customerCode, java.nio.charset.StandardCharsets.UTF_8),
+        org.springframework.http.HttpMethod.GET,
+        new HttpEntity<>(headers(tenantId)), new ParameterizedTypeReference<Map<String, Object>>() {})
+        .getBody();
+    if (body == null || !Boolean.TRUE.equals(body.get("present"))) {
+      return Optional.empty();
+    }
+    String level = String.valueOf(body.getOrDefault("syncedLevel", ""));
+    return level.isBlank() ? Optional.empty() : Optional.of(level);
+  }
+
+  private HttpHeaders headers(String tenantId) {
+    HttpHeaders headers = new HttpHeaders();
+    headers.setContentType(MediaType.APPLICATION_JSON);
+    headers.set(TOKEN_HEADER, signToken(tenantId));
+    return headers;
   }
 
   private Map<String, Object> post(String path, String tenantId, Map<String, Object> body) {
